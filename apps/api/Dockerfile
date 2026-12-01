@@ -4,7 +4,7 @@ FROM python:3.12.11-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libmagic1 libpq5 liblz4-1 libzstd1 libssl3 && rm -rf /var/lib/apt/lists/*
-COPY --from=pgtools /usr/local/bin/pg_dump /usr/local/bin/pg_restore /usr/local/bin/
+COPY --from=pgtools /usr/bin/pg_dump /usr/bin/pg_restore /usr/local/bin/
 COPY apps/api/pyproject.toml ./
 COPY apps/api/requirements.lock ./requirements.lock
 COPY apps/api/app ./app

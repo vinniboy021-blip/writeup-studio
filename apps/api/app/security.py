@@ -26,6 +26,21 @@ correlation_id: ContextVar[str | None] = ContextVar("correlation_id", default=No
 _dummy_hash = password_hash.hash(secrets.token_urlsafe(32))
 _rate_lock = threading.Lock()
 _attempts: OrderedDict[str, deque[float]] = OrderedDict()
+_redis_client = None
+_redis_lock = threading.Lock()
+
+
+def _get_redis():
+    global _redis_client
+    if _redis_client is not None:
+        return _redis_client
+    with _redis_lock:
+        if _redis_client is None:
+            import redis
+            _redis_client = redis.Redis.from_url(
+                settings.redis_url, socket_timeout=2, socket_connect_timeout=2
+            )
+    return _redis_client
 
 
 def digest(value: str) -> str:
@@ -48,7 +63,7 @@ def rate_limit(key: str, limit: int, window: int) -> None:
         import redis
 
         try:
-            client = redis.Redis.from_url(settings.redis_url, socket_timeout=2, socket_connect_timeout=2)
+            client = _get_redis()
             count = int(client.eval(  # type: ignore[no-untyped-call]
                 "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return n",
                 1,

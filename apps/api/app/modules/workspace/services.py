@@ -230,30 +230,48 @@ def seed_workspace(db):
 
 
 def validate_category(db, actor, name, team_id):
-    statement = select(m.Category).where(m.Category.name == name)
-    candidates = db.scalars(statement).all()
-    if not any(
-        (item.owner_id is None and item.team_id is None)
-        or item.owner_id == actor.id
-        or (team_id is not None and item.team_id == team_id)
-        for item in candidates
-    ):
+    stmt = select(m.Category).where(
+        m.Category.name == name,
+        or_(
+            and_(m.Category.owner_id.is_(None), m.Category.team_id.is_(None)),
+            m.Category.owner_id == actor.id,
+            *(
+                [and_(m.Category.team_id == team_id)]
+                if team_id is not None
+                else []
+            ),
+        ),
+    ).limit(1)
+    if not db.scalar(stmt):
         raise HTTPException(422, "Categoria não disponível; cadastre uma categoria personalizada")
 
 
 def set_assignees(db, actor, challenge, user_ids):
     distinct = list(dict.fromkeys(user_ids))
+    if not distinct:
+        db.execute(delete(m.ChallengeAssignment).where(m.ChallengeAssignment.challenge_id == challenge.id))
+        return
+    users = {u.id: u for u in db.scalars(select(m.User).where(m.User.id.in_(distinct)))}
     for user_id in distinct:
-        user = db.get(m.User, user_id)
+        user = users.get(user_id)
         if not user or not user.is_active:
             raise HTTPException(422, "Responsável inválido")
-        if challenge.team_id:
-            if not db.scalar(
-                select(m.TeamMember).where(m.TeamMember.team_id == challenge.team_id, m.TeamMember.user_id == user_id)
-            ):
+    if challenge.team_id:
+        members = set(
+            db.scalars(
+                select(m.TeamMember.user_id).where(
+                    m.TeamMember.team_id == challenge.team_id,
+                    m.TeamMember.user_id.in_(distinct),
+                )
+            )
+        )
+        for user_id in distinct:
+            if user_id not in members:
                 raise HTTPException(422, "Responsável deve participar da equipe")
-        elif user_id != challenge.owner_id:
-            raise HTTPException(422, "Desafio privado só pode ser atribuído ao proprietário")
+    else:
+        for user_id in distinct:
+            if user_id != challenge.owner_id:
+                raise HTTPException(422, "Desafio privado só pode ser atribuído ao proprietário")
     db.execute(delete(m.ChallengeAssignment).where(m.ChallengeAssignment.challenge_id == challenge.id))
     for user_id in distinct:
         db.add(m.ChallengeAssignment(challenge_id=challenge.id, user_id=user_id, assigned_by=actor.id))
@@ -568,7 +586,6 @@ def accept_invite(db, actor, token):
     # Aceitar um convite antigo nunca reduz nem amplia papel de quem já é membro.
     if not membership:
         db.add(m.TeamMember(team_id=invite.team_id, user_id=actor.id, role=invite.role))
-    invite.accepted_at = now()
     audit(db, actor, "team.invite.accepted", "team", invite.team_id)
     db.commit()
     return {"team_id": invite.team_id, "role": membership.role if membership else invite.role}
@@ -642,17 +659,17 @@ def patch_template(db, actor, template_id, payload):
     if db.execute(statement).rowcount != 1:
         db.rollback()
         raise HTTPException(409, "Template alterado por outra pessoa")
-    db.expire(item)
     db.add(
         m.TemplateRevision(
             template_id=item.id,
             version=expected + 1,
-            name=item.name,
-            description=item.description,
-            document=item.document,
+            name=changes.get("name", item.name),
+            description=changes.get("description", item.description),
+            document=changes.get("document", item.document),
             author_id=actor.id,
         )
     )
+    db.expire(item)
     audit(db, actor, "template.updated", "template", item.id, {"version": expected + 1})
     db.commit()
     return fields(item)
@@ -693,8 +710,8 @@ def update_admin_user(db, actor, user_id, payload):
         managed_teams = db.scalars(
             select(m.TeamMember.team_id).where(m.TeamMember.user_id == item.id, m.TeamMember.role == "manager")
         ).all()
+        db.scalars(select(m.Team).where(m.Team.id.in_(managed_teams)).with_for_update()).all()
         for team_id in managed_teams:
-            db.scalar(select(m.Team).where(m.Team.id == team_id).with_for_update())
             if manager_count(db, team_id) <= 1:
                 raise HTTPException(409, "Transfira a gestão das equipes antes de desativar este usuário")
     for name, value in changes.items():
@@ -857,6 +874,19 @@ def decide_review(db, actor, review_id, payload):
 
 
 def dashboard(db, actor):
+    import json
+    try:
+        import redis as _redis
+        from app.config import settings as _cfg
+        _rc = _redis.Redis.from_url(_cfg.redis_url, socket_timeout=1, decode_responses=True)
+        _key = f"dashboard:{actor.id}"
+        _cached = _rc.get(_key)
+        if _cached:
+            return json.loads(_cached)
+    except Exception:
+        _rc = None
+        _key = None
+
     def visible(model):
         statement = visible_query(select(model), model, actor, db)
         return statement.where(model.deleted_at.is_(None)) if hasattr(model, "deleted_at") else statement
@@ -901,7 +931,7 @@ def dashboard(db, actor):
         .limit(15)
     )
     writeups = visible(m.Writeup)
-    return {
+    _result = {
         "competitions": count(competition_query),
         "challenges": count(visible(m.Challenge)),
         "writeups": count(writeups),
@@ -917,6 +947,12 @@ def dashboard(db, actor):
         # dashboard agregado, evitando reexpor conteúdo após revogação.
         "publication_history": [],
     }
+    if _rc and _key:
+        try:
+            _rc.setex(_key, 30, json.dumps(_result, default=str))
+        except Exception:
+            pass
+    return _result
 
 
 def search(
@@ -937,7 +973,8 @@ def search(
 ):
     """Pesquisa dos quatro tipos com ACL antes de qualquer filtro ou paginação."""
     tag_list = [tag.strip() for tag in (tags or "").split(",") if tag.strip()]
-    postgres = db.bind.dialect.name == "postgresql"
+    from sqlalchemy import inspect as sa_inspect
+    postgres = sa_inspect(db.get_bind()).dialect.name == "postgresql"
     model_kinds = [
         (m.Competition, "competition"),
         (m.Challenge, "challenge"),
