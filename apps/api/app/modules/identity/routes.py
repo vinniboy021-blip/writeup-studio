@@ -1,11 +1,14 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy import select, update
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select, update
 
 from app.config import settings
+from datetime import timedelta
+
 from app.db import utcnow
-from app.models import SessionModel, User
+from app.models import SessionModel, User, UserInvite
 from app.modules.identity import services
 from app.modules.identity.schemas import LoginIn, PasswordIn, RegisterIn
 from app.schemas import UserOut
@@ -13,6 +16,7 @@ from app.security import (
     DB,
     audit,
     check_request_origin,
+    digest,
     get_actor,
     password_hash,
     rate_limit,
@@ -110,3 +114,61 @@ def change_password(data: PasswordIn, request: Request, actor: Writer, db: DB):
     audit(db, actor, "user.password_changed", "user", actor.id)
     db.commit()
     return {"ok": True, "csrf_token": request.state.session.csrf_token}
+
+
+# ---------------------------------------------------------------------------
+# Admin: user invite management
+# ---------------------------------------------------------------------------
+
+class InviteCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+    email: str | None = None
+    expires_hours: int = Field(default=48, ge=1, le=720)
+
+
+def _require_admin(actor: Actor):
+    if not actor.is_admin:
+        raise HTTPException(403, "Requer privilégio de administrador")
+    return actor
+
+
+@router.post("/admin/invites", status_code=201, tags=["Admin"])
+def create_invite(data: InviteCreate, actor: Writer, db: DB):
+    _require_admin(actor)
+    import secrets as _s
+    raw = _s.token_urlsafe(32)
+    invite = UserInvite(
+        token_hash=digest(raw),
+        email=data.email.lower() if data.email else None,
+        created_by=actor.id,
+        expires_at=utcnow() + timedelta(hours=data.expires_hours),
+    )
+    db.add(invite)
+    audit(db, actor, "invite.created", "user_invite", invite.id, {"email": invite.email})
+    db.commit()
+    return {"id": invite.id, "token": raw, "email": invite.email,
+            "expires_at": invite.expires_at, "created_by": actor.id}
+
+
+@router.get("/admin/invites", tags=["Admin"])
+def list_invites(actor: Actor, db: DB, page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=100)):
+    _require_admin(actor)
+    total = db.scalar(select(func.count()).select_from(UserInvite)) or 0
+    rows = db.scalars(select(UserInvite).order_by(UserInvite.created_at.desc())
+                      .offset((page - 1) * page_size).limit(page_size)).all()
+    items = [{"id": r.id, "email": r.email, "created_by": r.created_by,
+              "expires_at": r.expires_at, "accepted_at": r.accepted_at,
+              "accepted_by": r.accepted_by} for r in rows]
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+
+@router.delete("/admin/invites/{invite_id}", tags=["Admin"])
+def revoke_invite(invite_id: str, actor: Writer, db: DB):
+    _require_admin(actor)
+    invite = db.get(UserInvite, invite_id)
+    if not invite:
+        raise HTTPException(404, "Convite não encontrado")
+    db.delete(invite)
+    audit(db, actor, "invite.revoked", "user_invite", invite_id)
+    db.commit()
+    return {"ok": True}

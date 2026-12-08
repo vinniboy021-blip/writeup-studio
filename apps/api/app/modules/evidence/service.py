@@ -131,7 +131,14 @@ def create_evidence(db: Session, actor: User, source: BinaryIO, filename: str, d
                                                   "captured_at_declared": captured_at.isoformat() if captured_at else None,
                                                   "received_at_server": now.isoformat()})
             audit(db, actor, "evidence.upload", "evidence", evidence.id, {"sha256": evidence.sha256, "size": size})
-            if mime.startswith("image/") and not getattr(settings, "queue_enabled", False):
+            if mime.startswith("image/"):
+                if settings.queue_enabled:
+                    # Enqueue async thumbnail generation; do not block the upload request.
+                    from .jobs import enqueue_thumbnail
+                    db.commit()
+                    db.refresh(evidence)
+                    enqueue_thumbnail(evidence.id)
+                    return evidence
                 spool.seek(0)
                 preview = thumbnail(spool.read())
                 key = f"evidences/{evidence_id}/thumbnail/{uuid.uuid4().hex}.png"

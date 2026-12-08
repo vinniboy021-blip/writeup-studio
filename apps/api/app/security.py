@@ -56,6 +56,64 @@ def verify_password(value: str, encoded: str | None) -> bool:
     return bool(encoded and encoded.startswith("$argon2id$") and valid)
 
 
+_LOCKOUT_THRESHOLD = 10  # consecutive failures before lockout
+_LOCKOUT_WINDOW = 900    # 15 minutes
+
+
+def account_lockout_check(key: str) -> None:
+    """Raise 429 if the account has exceeded consecutive login failures."""
+    safe_key = "ctf:lockout:" + digest(key)
+    if settings.rate_limit_backend == "redis":
+        import redis
+        try:
+            count = int(_get_redis().get(safe_key) or 0)
+        except redis.RedisError:
+            return
+        if count >= _LOCKOUT_THRESHOLD:
+            raise HTTPException(429, "Conta temporariamente bloqueada por excesso de tentativas",
+                                headers={"Retry-After": str(_LOCKOUT_WINDOW)})
+    else:
+        now = time.monotonic()
+        safe = "ctf:rate:" + digest(safe_key)
+        with _rate_lock:
+            values = _attempts.get(safe, deque())
+            while values and now - values[0] >= _LOCKOUT_WINDOW:
+                values.popleft()
+            if len(values) >= _LOCKOUT_THRESHOLD:
+                raise HTTPException(429, "Conta temporariamente bloqueada por excesso de tentativas",
+                                    headers={"Retry-After": str(_LOCKOUT_WINDOW)})
+
+
+def account_lockout_record(key: str, success: bool) -> None:
+    """Increment failure counter on failure; clear on success."""
+    safe_key = "ctf:lockout:" + digest(key)
+    if settings.rate_limit_backend == "redis":
+        import redis
+        try:
+            client = _get_redis()
+            if success:
+                client.delete(safe_key)
+            else:
+                pipe = client.pipeline()
+                pipe.incr(safe_key)
+                pipe.expire(safe_key, _LOCKOUT_WINDOW)
+                pipe.execute()
+        except redis.RedisError:
+            pass
+    else:
+        now = time.monotonic()
+        safe = "ctf:rate:" + digest(safe_key)
+        with _rate_lock:
+            if success:
+                _attempts.pop(safe, None)
+            else:
+                values = _attempts.setdefault(safe, deque())
+                _attempts.move_to_end(safe)
+                while values and now - values[0] >= _LOCKOUT_WINDOW:
+                    values.popleft()
+                values.append(now)
+
+
 def rate_limit(key: str, limit: int, window: int) -> None:
     """Atomic Redis fixed window; bounded sliding windows for local development."""
     safe_key = "ctf:rate:" + digest(key)

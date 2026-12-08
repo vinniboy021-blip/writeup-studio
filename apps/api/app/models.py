@@ -358,6 +358,17 @@ class AuditLog(Identified, Created, Base):
     correlation_id: Mapped[str | None] = mapped_column(String(64), index=True)
 
 
+class UserInvite(Identified, Created, Base):
+    """Admin-issued invite tokens for registration when registration_enabled=False."""
+    __tablename__ = "user_invites"
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    email: Mapped[str | None] = mapped_column(String(320), index=True)
+    created_by: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    accepted_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
 class ApplicationSetting(Base):
     __tablename__ = "application_settings"
     key: Mapped[str] = mapped_column(String(100), primary_key=True)

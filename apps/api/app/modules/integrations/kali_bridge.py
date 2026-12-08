@@ -24,6 +24,26 @@ from fastapi.responses import JSONResponse
 
 app = FastAPI(title="CTF Kali Artifact MCP", docs_url=None, redoc_url=None, openapi_url=None)
 MAX_ARTIFACT = 20 * 1024 * 1024
+_JSON_MAX_DEPTH = 50
+
+
+def _safe_json_load(data: bytes):
+    """Parse JSON with a strict nesting-depth limit to prevent RecursionError."""
+    depth = [0]
+
+    class _DepthDecoder(json.JSONDecoder):
+        def __init__(self, **kw):
+            kw.setdefault("object_pairs_hook", self._pairs)
+            super().__init__(**kw)
+
+        @staticmethod
+        def _pairs(pairs):
+            depth[0] += 1
+            if depth[0] > _JSON_MAX_DEPTH:
+                raise ValueError("JSON com aninhamento excessivo")
+            return dict(pairs)
+
+    return json.loads(data, cls=_DepthDecoder)
 MAX_OUTPUT = 512 * 1024
 PROTOCOLS = {"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"}
 ARTIFACT_SCHEMA = {
@@ -138,15 +158,7 @@ def execute(name: str, arguments: dict):
         if len(artifact) > MAX_ARTIFACT:
             raise ValueError("Artefato excedeu o limite")
         if name == "artifact_json_summary":
-            # Limit nesting depth to prevent RecursionError on pathological inputs.
-            _depth_guard = [0]
-            _orig_pairs = getattr(json.JSONDecoder, "object_pairs_hook", None)
-            def _counting_hook(pairs):
-                _depth_guard[0] += 1
-                if _depth_guard[0] > 50:
-                    raise ValueError("JSON com aninhamento excessivo")
-                return dict(pairs)
-            value = json.loads(artifact, object_pairs_hook=_counting_hook)
+            value = _safe_json_load(artifact)
             summary: dict[str, object] = {"type": type(value).__name__}
             if isinstance(value, dict):
                 summary.update(keys=list(value.keys())[:100], item_count=len(value))

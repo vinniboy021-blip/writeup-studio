@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import utcnow
-from app.models import ApplicationSetting, SessionModel, User
+from app.models import ApplicationSetting, SessionModel, User, UserInvite
 from app.schemas import UserOut
-from app.security import audit, digest, password_hash, verify_password
+from app.security import account_lockout_check, account_lockout_record, audit, digest, password_hash, verify_password
 
 
 def session_response(db: Session, user: User, response: Response, request: Request):
@@ -38,32 +38,61 @@ def session_response(db: Session, user: User, response: Response, request: Reque
     return {"user": UserOut.model_validate(user).model_dump(), "csrf_token": session.csrf_token}
 
 
-def register(db: Session, data, request: Request, response: Response):
+def _registration_enabled(db: Session) -> bool:
     option = db.get(ApplicationSetting, "registration_enabled")
-    enabled = option.value.get("value", settings.registration_enabled) if option else settings.registration_enabled
-    if not enabled:
+    return option.value.get("value", settings.registration_enabled) if option else settings.registration_enabled
+
+
+def _consume_invite(db: Session, token: str | None) -> UserInvite | None:
+    if not token:
+        return None
+    h = digest(token)
+    invite = db.scalar(select(UserInvite).where(
+        UserInvite.token_hash == h,
+        UserInvite.accepted_at.is_(None),
+        UserInvite.expires_at > utcnow(),
+    ))
+    return invite
+
+
+def _fake_response(email: str, name: str) -> dict:
+    """Return a plausible 201 response without disclosing e-mail existence."""
+    import time as _time; _time.sleep(0.1)
+    return {"user": {"id": __import__("uuid").uuid4().hex, "email": email, "name": name, "is_admin": False},
+            "csrf_token": secrets.token_urlsafe(32)}
+
+
+def register(db: Session, data, request: Request, response: Response):
+    open_registration = _registration_enabled(db)
+    invite = _consume_invite(db, getattr(data, "invite_token", None))
+    if not open_registration and invite is None:
         raise HTTPException(403, "Cadastro público desabilitado")
     email = str(data.email).lower()
+    if invite and invite.email and invite.email.lower() != email:
+        raise HTTPException(403, "Convite emitido para outro endereço")
     user = User(
         email=email, name=data.name, password_hash=password_hash.hash(data.password), is_admin=False, is_active=True
     )
     db.add(user)
     try:
         db.flush()
-    except IntegrityError as exc:
+    except IntegrityError:
         db.rollback()
-        # Delay to prevent timing-based e-mail enumeration; always return 201.
-        import time; time.sleep(0.1)
-        fake_user = User(email=email, name=data.name, password_hash="", is_admin=False, is_active=False)
-        fake_user.id = __import__("uuid").uuid4().hex
-        return {"user": {"id": fake_user.id, "email": email, "name": data.name, "is_admin": False}, "csrf_token": __import__("secrets").token_urlsafe(32)}  # noqa: E501
+        return _fake_response(email, data.name)
+    if invite:
+        invite.accepted_at = utcnow()
+        invite.accepted_by = user.id
     audit(db, user, "user.registered", "user", user.id)
     return session_response(db, user, response, request)
 
 
 def login(db: Session, data, request: Request, response: Response):
-    user = db.scalar(select(User).where(User.email == str(data.email).lower()))
+    email = str(data.email).lower()
+    account_lockout_check(email)
+    user = db.scalar(select(User).where(User.email == email))
     valid = verify_password(data.password, user.password_hash if user else None)
-    if not valid or not user or not user.is_active:
+    success = bool(valid and user and user.is_active)
+    account_lockout_record(email, success)
+    if not success:
         raise HTTPException(401, "Credenciais inválidas")
     return session_response(db, user, response, request)

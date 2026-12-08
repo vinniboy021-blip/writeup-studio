@@ -96,6 +96,12 @@ services:
   worker:
     <<: *api
     command: [python, -m, workers.run]
+    healthcheck:
+      test: [CMD, python, -c, "import redis, os; r=redis.Redis.from_url(os.environ['REDIS_URL'],socket_timeout=2); r.ping()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     depends_on:
       migrate: {condition: service_completed_successfully}
   web:
@@ -120,6 +126,12 @@ services:
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/proxy_params_studio:/etc/nginx/proxy_params_studio:ro
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1/api/v1/health]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     depends_on:
       api: {condition: service_healthy}
       web: {condition: service_healthy}

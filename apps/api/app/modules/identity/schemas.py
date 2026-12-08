@@ -6,6 +6,7 @@ class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=12, max_length=128)
     name: str = Field(min_length=1, max_length=160)
+    invite_token: str | None = Field(default=None, max_length=200)
 
     @field_validator("name")
     @classmethod
