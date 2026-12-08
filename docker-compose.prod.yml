@@ -19,7 +19,7 @@ services:
     env_file: !override [.env.production]
     environment: *production
   nginx:
-    ports: !override ["${APP_BIND:-0.0.0.0}:80:80", "${APP_BIND:-0.0.0.0}:443:443"]
+    ports: !override ["${APP_BIND:-127.0.0.1}:80:80", "${APP_BIND:-127.0.0.1}:443:443"]
     volumes: !override
       - ./infra/nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/certs:/etc/nginx/certs:ro

@@ -26,8 +26,9 @@ Writer = Annotated[User, Depends(require_csrf)]
 
 
 def login_limit(request: Request, email: str):
-    # Client IP is the transport peer; untrusted forwarded headers are ignored.
-    ip = request.client.host if request.client else "unknown"
+    # X-Real-IP is set by our nginx proxy (proxy_params_studio) with $remote_addr,
+    # so it reflects the actual client IP, not the container IP.
+    ip = request.headers.get("X-Real-IP") or (request.client.host if request.client else "unknown")
     rate_limit("auth:ip:" + ip, settings.login_rate_limit * 10, settings.login_rate_window_seconds)
     rate_limit("auth:account:" + email.lower(), settings.login_rate_limit, settings.login_rate_window_seconds)
     check_request_origin(request)

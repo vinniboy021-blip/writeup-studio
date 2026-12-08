@@ -169,15 +169,8 @@ def download_thumbnail(evidence_id: str, db: DB, actor: Actor):
                                                       EvidenceVersion.kind == "thumbnail")
                         .order_by(EvidenceVersion.version.desc()).limit(1))
     if not version:
-        # A worker may still be processing. Avoid leaking originals or returning a broken image.
-        from .jobs import generate_thumbnail
-        generate_thumbnail(evidence.id)
-        db.expire_all()
-        version = db.scalar(select(EvidenceVersion).where(EvidenceVersion.evidence_id == evidence.id,
-                                                          EvidenceVersion.kind == "thumbnail")
-                            .order_by(EvidenceVersion.version.desc()).limit(1))
-    if not version:
-        raise HTTPException(503, "Miniatura indisponível")
+        # Thumbnail is generated asynchronously by the worker. Never block the request thread.
+        raise HTTPException(503, "Miniatura ainda não gerada; tente novamente em instantes")
     return object_response(version.storage_key, "image/png", "thumbnail.png", inline=True)
 
 

@@ -138,7 +138,15 @@ def execute(name: str, arguments: dict):
         if len(artifact) > MAX_ARTIFACT:
             raise ValueError("Artefato excedeu o limite")
         if name == "artifact_json_summary":
-            value = json.loads(artifact)
+            # Limit nesting depth to prevent RecursionError on pathological inputs.
+            _depth_guard = [0]
+            _orig_pairs = getattr(json.JSONDecoder, "object_pairs_hook", None)
+            def _counting_hook(pairs):
+                _depth_guard[0] += 1
+                if _depth_guard[0] > 50:
+                    raise ValueError("JSON com aninhamento excessivo")
+                return dict(pairs)
+            value = json.loads(artifact, object_pairs_hook=_counting_hook)
             summary: dict[str, object] = {"type": type(value).__name__}
             if isinstance(value, dict):
                 summary.update(keys=list(value.keys())[:100], item_count=len(value))

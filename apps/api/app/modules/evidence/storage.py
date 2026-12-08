@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import os
 import re
-from functools import lru_cache
+
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO, Iterator
 from urllib.parse import quote
@@ -33,7 +33,6 @@ def _local_path(key: str) -> Path:
     return target
 
 
-@lru_cache(maxsize=8)
 def _s3_client(endpoint: str, access: str, secret: str, region: str):
     import boto3
     from botocore.config import Config
@@ -46,6 +45,7 @@ def _s3_client(endpoint: str, access: str, secret: str, region: str):
 
 
 def get_client():
+    # Always read credentials from settings so rotated credentials take effect immediately.
     return _s3_client(settings.s3_endpoint_url, settings.s3_access_key, settings.s3_secret_key, settings.s3_region)
 
 

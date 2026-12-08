@@ -73,6 +73,7 @@ async def request_context(request: Request, call_next):
                 "X-Frame-Options": "DENY",
                 "Referrer-Policy": "same-origin",
                 "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+                "Content-Security-Policy": "default-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'",
                 "Cache-Control": response.headers.get("Cache-Control", "no-store"),
             }
         )
@@ -193,7 +194,9 @@ def readiness(db: DB):
 def metrics(request: Request):
     if not settings.metrics_enabled:
         raise HTTPException(404, "Métricas desabilitadas")
-    if settings.metrics_token and not secrets.compare_digest(
+    if not settings.metrics_token:
+        raise HTTPException(404, "Métricas desabilitadas")
+    if not secrets.compare_digest(
         request.headers.get("Authorization", ""), "Bearer " + settings.metrics_token
     ):
         raise HTTPException(401, "Token de métricas necessário")

@@ -43,6 +43,7 @@ class EvidenceLink(StrictInput):
     evidence_id: str
     section_id: str | None = None
     position: int = Field(default=0, ge=0, le=10000)
+    expected_version: int = Field(ge=1)
 
 
 class ExportInput(StrictInput):

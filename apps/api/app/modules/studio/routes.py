@@ -169,13 +169,13 @@ def link_evidence(writeup_id: str, data: EvidenceLink, db: DB, actor: Mutator):
         db.add(relation)
     db.add(EvidenceEvent(evidence_id=evidence.id, actor_id=actor.id, event_type="inclusion",
                          details={"writeup_id": row.id, "section_id": data.section_id}))
-    saved = save_revision(db, actor, row, row.version, {}, "Associação de evidência")
+    saved = save_revision(db, actor, row, data.expected_version, {}, "Associação de evidência")
     return {"id": relation.id, "evidence_id": evidence.id, "section_id": relation.section_id,
             "position": relation.position, "writeup_version": saved.version}  # type: ignore[union-attr]
 
 
 @router.delete("/writeups/{writeup_id}/evidences/{evidence_id}")
-def unlink_evidence(writeup_id: str, evidence_id: str, db: DB, actor: Mutator):
+def unlink_evidence(writeup_id: str, evidence_id: str, expected_version: int, db: DB, actor: Mutator):
     row = get_writeup(db, actor, writeup_id, "write")
     relation = db.scalar(select(WriteupEvidence).where(WriteupEvidence.writeup_id == row.id,
                             WriteupEvidence.evidence_id == evidence_id))
@@ -184,7 +184,7 @@ def unlink_evidence(writeup_id: str, evidence_id: str, db: DB, actor: Mutator):
     db.delete(relation)
     db.add(EvidenceEvent(evidence_id=evidence_id, actor_id=actor.id, event_type="association_removed",
                          details={"writeup_id": row.id}))
-    saved = save_revision(db, actor, row, row.version, {}, "Remoção de evidência")
+    saved = save_revision(db, actor, row, expected_version, {}, "Remoção de evidência")
     return {"ok": True, "writeup_version": saved.version}  # type: ignore[union-attr]
 
 
@@ -367,13 +367,27 @@ def list_ai_jobs(db: DB, actor: Actor, page: int = Query(1, ge=1), page_size: in
     visible_ids = visible_query(select(Writeup.id), Writeup, actor, db)
     statement = statement.where((AIJob.writeup_id.is_(None)) | AIJob.writeup_id.in_(visible_ids))
     result = paginate(db, statement.order_by(AIJob.created_at.desc()), page, page_size, ai_out)
+    if not result["items"]:
+        return result
+    # Batch-load all evidence IDs referenced by the page to avoid N+1 queries.
+    job_ids = [item["id"] for item in result["items"]]
+    jobs_map = {row.id: row for row in db.scalars(select(AIJob).where(AIJob.id.in_(job_ids)))}
+    all_evidence_ids = list({eid for job in jobs_map.values() for eid in job.input_data.get("evidence_ids", [])})
+    visible_evidences: set[str] = set()
+    if all_evidence_ids:
+        visible_stmt = visible_query(
+            select(Evidence.id).where(Evidence.id.in_(all_evidence_ids), Evidence.deleted_at.is_(None)),
+            Evidence, actor, db,
+        )
+        visible_evidences = set(db.scalars(visible_stmt))
     filtered = []
     for item in result["items"]:
-        try:
-            get_ai_job(db, actor, item["id"])
+        job = jobs_map.get(item["id"])
+        if job is None:
+            continue
+        evidence_ids = job.input_data.get("evidence_ids", [])
+        if all(eid in visible_evidences for eid in evidence_ids):
             filtered.append(item)
-        except HTTPException:
-            pass
     result["items"] = filtered
     return result
 

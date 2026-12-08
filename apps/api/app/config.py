@@ -11,9 +11,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
 
-    environment: Literal["development", "test", "production"] = "development"
+    environment: Literal["development", "test", "staging", "production"] = "development"
     database_url: str = "sqlite:///./data/ctf.db"
-    secret_key: str = "development-only-change-this-secret-key"
+    secret_key: str = Field(default="development-only-change-this-secret-key")
     redis_url: str = "redis://redis:6379/0"
     session_ttl_hours: int = Field(24, ge=1, le=720)
     cookie_secure: bool = False
@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     login_rate_limit: int = Field(8, ge=1, le=100)
     login_rate_window_seconds: int = Field(60, ge=10, le=3600)
     rate_limit_backend: Literal["memory", "redis"] = "memory"
-    registration_enabled: bool = True
+    registration_enabled: bool = False
     allow_archives: bool = False
     max_upload_bytes: int = Field(20 * 1024 * 1024, ge=1024, le=1024 * 1024 * 1024)
     max_document_bytes: int = Field(2 * 1024 * 1024, ge=1024, le=10 * 1024 * 1024)
@@ -83,7 +83,7 @@ class Settings(BaseSettings):
                 raise ValueError("CORS_ORIGINS deve conter origens HTTP(S) explícitas")
         if not self.allowed_origins or "*" in self.allowed_origins:
             raise ValueError("CORS_ORIGINS não pode ser vazio ou wildcard")
-        if self.environment == "production":
+        if self.environment in {"production", "staging"}:
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE=true é obrigatório em produção")
             if not self.database_url.startswith(("postgresql://", "postgresql+psycopg://")):

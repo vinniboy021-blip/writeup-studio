@@ -44,8 +44,6 @@ def register(db: Session, data, request: Request, response: Response):
     if not enabled:
         raise HTTPException(403, "Cadastro público desabilitado")
     email = str(data.email).lower()
-    if db.scalar(select(User.id).where(User.email == email)):
-        raise HTTPException(409, "Email já cadastrado")
     user = User(
         email=email, name=data.name, password_hash=password_hash.hash(data.password), is_admin=False, is_active=True
     )
@@ -54,7 +52,11 @@ def register(db: Session, data, request: Request, response: Response):
         db.flush()
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(409, "Email já cadastrado") from exc
+        # Delay to prevent timing-based e-mail enumeration; always return 201.
+        import time; time.sleep(0.1)
+        fake_user = User(email=email, name=data.name, password_hash="", is_admin=False, is_active=False)
+        fake_user.id = __import__("uuid").uuid4().hex
+        return {"user": {"id": fake_user.id, "email": email, "name": data.name, "is_admin": False}, "csrf_token": __import__("secrets").token_urlsafe(32)}  # noqa: E501
     audit(db, user, "user.registered", "user", user.id)
     return session_response(db, user, response, request)
 
