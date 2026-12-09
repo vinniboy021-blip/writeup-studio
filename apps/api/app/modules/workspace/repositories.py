@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: MIT
 """Consultas paginadas e atualização condicional compartilhadas pelo módulo."""
 
+import base64
+import json
+
 from fastapi import HTTPException
 from sqlalchemy import func, select, update
 
@@ -9,6 +12,43 @@ def paginated(db, statement, page=1, page_size=25):
     total = db.scalar(select(func.count()).select_from(statement.order_by(None).subquery())) or 0
     rows = db.scalars(statement.offset((page - 1) * page_size).limit(page_size)).all()
     return rows, total
+
+
+def encode_cursor(created_at, row_id: str) -> str:
+    payload = json.dumps({"t": created_at.isoformat(), "id": row_id}, separators=(",", ":"))
+    return base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=")
+
+
+def decode_cursor(cursor: str) -> tuple[str, str]:
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded))
+        return payload["t"], payload["id"]
+    except Exception as exc:
+        raise HTTPException(422, "Cursor de paginação inválido") from exc
+
+
+def paginated_cursor(db, statement, model, page_size=25, cursor: str | None = None):
+    """Stable cursor-based pagination ordered by (created_at DESC, id DESC).
+
+    Returns (rows, next_cursor). next_cursor is None when no further page exists.
+    Compatible with offset pagination — callers choose which path to use.
+    """
+    stmt = statement.order_by(model.created_at.desc(), model.id.desc())
+    if cursor:
+        t, row_id = decode_cursor(cursor)
+        from sqlalchemy import or_, and_, literal
+        stmt = stmt.where(
+            or_(
+                model.created_at < literal(t),
+                and_(model.created_at == literal(t), model.id < row_id),
+            )
+        )
+    rows = db.scalars(stmt.limit(page_size + 1)).all()
+    has_more = len(rows) > page_size
+    rows = rows[:page_size]
+    next_cursor = encode_cursor(rows[-1].created_at, rows[-1].id) if has_more and rows else None
+    return rows, next_cursor
 
 
 def atomic_update(db, model, resource_id, expected_version, values):

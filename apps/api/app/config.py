@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     secret_key: str = Field(default="development-only-change-this-secret-key")
     redis_url: str = "redis://redis:6379/0"
     session_ttl_hours: int = Field(24, ge=1, le=720)
+    session_inactivity_hours: int = Field(0, ge=0, le=720)  # 0 = disabled
     cookie_secure: bool = False
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     login_rate_limit: int = Field(8, ge=1, le=100)

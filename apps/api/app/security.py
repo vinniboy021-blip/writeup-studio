@@ -177,9 +177,23 @@ def get_actor(request: Request, db: DB) -> User:
     )
     if session is None:
         raise HTTPException(401, "Sessão inválida ou expirada")
+    # Enforce inactivity timeout when configured.
+    if settings.session_inactivity_hours > 0:
+        from datetime import timedelta
+        cutoff = utcnow() - timedelta(hours=settings.session_inactivity_hours)
+        last_seen = session.last_active_at or session.created_at
+        if last_seen < cutoff:
+            session.revoked_at = utcnow()
+            db.commit()
+            raise HTTPException(401, "Sessão expirada por inatividade")
     actor = db.get(User, session.user_id)
     if actor is None or not actor.is_active:
         raise HTTPException(401, "Usuário indisponível")
+    # Update last_active_at at most once per minute to avoid a write on every request.
+    now = utcnow()
+    if session.last_active_at is None or (now - session.last_active_at).total_seconds() > 60:
+        session.last_active_at = now
+        db.commit()
     request.state.session = session
     request.state.actor_id = actor.id
     return actor

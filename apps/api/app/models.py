@@ -51,6 +51,7 @@ class SessionModel(Identified, Created, Base):
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), index=True)
     user_agent: Mapped[str] = mapped_column(String(500), default="")
+    last_active_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
 class Team(Identified, Updated, Base):

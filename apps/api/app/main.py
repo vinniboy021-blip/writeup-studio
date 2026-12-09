@@ -28,15 +28,15 @@ from app.security import DB, correlation_id
 
 logger = logging.getLogger("ctf.api")
 logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO), format="%(message)s")
-if not settings.cookie_secure:
-    logger.warning(json.dumps({"event": "config.warning",
-                               "message": "COOKIE_SECURE=false: session cookies transmitidos em texto claro (HTTP)."}))
 requests_total = Counter("ctf_api_requests_total", "API requests", ["method", "route", "status"])
 request_duration = Histogram("ctf_api_request_seconds", "API request latency", ["method", "route"])
 
 
 @asynccontextmanager
 async def lifespan(app):
+    if not settings.cookie_secure:
+        logger.warning(json.dumps({"event": "config.warning",
+                                   "message": "COOKIE_SECURE=false: session cookies transmitidos em texto claro (HTTP)."}))
     logger.info(json.dumps({"event": "api.started", "environment": settings.environment}))
     yield
     logger.info(json.dumps({"event": "api.stopped"}))

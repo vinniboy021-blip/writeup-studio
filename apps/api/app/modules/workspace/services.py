@@ -10,7 +10,7 @@ from sqlalchemy import String, and_, cast, delete, func, literal, literal_column
 
 from app import models as m
 from app.schemas import Document
-from app.security import audit, authorize, authorize_team, visible_query, _get_redis
+from app.security import audit, authorize, authorize_team, digest, visible_query, _get_redis
 from .repositories import atomic_update, paginated
 from .schemas import ChallengeCreate, CompetitionCreate
 
@@ -545,7 +545,7 @@ def create_invite(db, actor, team_id, payload):
         team_id=team_id,
         email=payload.email,
         role=payload.role,
-        token_hash=hashlib.sha256(token.encode()).hexdigest(),
+        token_hash=digest(token),
         expires_at=now() + timedelta(days=7),
         created_by=actor.id,
     )
@@ -564,7 +564,7 @@ def create_invite(db, actor, team_id, payload):
 
 
 def accept_invite(db, actor, token):
-    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    token_hash = digest(token)
     invite = db.scalar(select(m.TeamInvite).where(m.TeamInvite.token_hash == token_hash).with_for_update())
     if not invite or invite.accepted_at or aware(invite.expires_at) <= now():
         raise HTTPException(410, "Convite inválido ou expirado")
