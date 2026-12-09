@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: MIT
 from datetime import datetime, timedelta, timezone
-import hashlib
 import secrets
 from uuid import NAMESPACE_URL, uuid5
 

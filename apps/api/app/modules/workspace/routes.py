@@ -13,6 +13,7 @@ from app.db import get_db
 from app.security import authorize_team, get_actor, rate_limit, require_csrf
 from . import schemas as s
 from . import services as service
+from .repositories import paginated_cursor
 
 router = APIRouter(tags=["Workspace"])
 DB = Annotated[Session, Depends(get_db)]
@@ -290,12 +291,22 @@ def read_notification(notification_id: str, payload: s.NotificationPatch, db: DB
 
 
 @router.get("/audit")
-def audit_logs(db: DB, actor: Actor, page: Page = 1, page_size: PageSize = 25, action: str | None = None):
+def audit_logs(
+    db: DB,
+    actor: Actor,
+    page: Page = 1,
+    page_size: PageSize = 25,
+    action: str | None = None,
+    cursor: str | None = Query(default=None, max_length=256),
+):
     query = select(m.AuditLog)
     if not actor.is_admin:
         query = query.where(m.AuditLog.actor_id == actor.id)
     if action:
         query = query.where(m.AuditLog.action == action)
+    if cursor is not None:
+        rows, next_cursor = paginated_cursor(db, query, m.AuditLog, page_size, cursor)
+        return {"items": [service.fields(r) for r in rows], "next_cursor": next_cursor}
     return service.page_result(db, query.order_by(m.AuditLog.created_at.desc()), page, page_size)
 
 
