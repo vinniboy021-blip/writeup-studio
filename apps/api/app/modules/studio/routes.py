@@ -236,7 +236,7 @@ def export_download(export_id: str, db: DB, actor: Actor):
     for manifest in row.options["snapshot"].get("evidences", []):
         evidence = db.get(Evidence, manifest["id"])
         authorize(db, actor, evidence, "read")
-        if evidence is not None and row.options.get("include_originals") and evidence.owner_id != actor.id and not actor.is_admin:
+        if row.options.get("include_originals") and evidence.owner_id != actor.id and not actor.is_admin:
             raise HTTPException(403, "Originais não autorizados")
     return object_response(row.storage_key, row.options["mime_type"], row.options["filename"])
 

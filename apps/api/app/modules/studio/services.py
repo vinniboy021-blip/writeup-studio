@@ -51,6 +51,10 @@ def save_revision(db, actor, row, expected_version, changes, message=""):
               if key in {"title", "document", "status", "visibility", "tags", "tools", "languages"}}
     if "document" in values:
         values["document"] = canonical_document(values["document"])
+    # "completed" is a terminal state only reachable through the review/approve flow,
+    # not by direct user edit. Writers can only transition among draft/in_progress.
+    if "status" in values and values["status"] == "completed" and not actor.is_admin:
+        raise HTTPException(403, "Status 'completed' só pode ser definido pelo fluxo de aprovação")
     title = values.get("title", row.title)
     document = values.get("document", row.document)
     next_version = expected_version + 1

@@ -26,10 +26,8 @@ def upgrade():
     op.create_index("ix_user_invites_email", "user_invites", ["email"])
     op.create_index("ix_user_invites_expires_at", "user_invites", ["expires_at"])
 
-    # Performance indexes missing from initial schema
-    bind = op.get_bind()
-    existing_indexes = {idx["name"] for idx in sa.inspect(bind).get_indexes("ai_jobs")} if not op.get_context().as_sql else set()
-
+    # Performance indexes — if_not_exists=True makes this idempotent in both
+    # online and offline (--sql) mode without inspecting existing state.
     for table, columns, name in [
         ("ai_jobs", ["owner_id", "created_at"], "ix_ai_jobs_owner_created"),
         ("writeup_revisions", ["writeup_id", "version"], "ix_writeup_revisions_writeup_version"),
@@ -37,8 +35,7 @@ def upgrade():
         ("audit_logs", ["actor_id", "created_at"], "ix_audit_logs_actor_created"),
         ("notifications", ["user_id", "read_at"], "ix_notifications_user_read"),
     ]:
-        if name not in existing_indexes:
-            op.create_index(name, table, columns)
+        op.create_index(name, table, columns, if_not_exists=True)
 
 
 def downgrade():
@@ -54,4 +51,4 @@ def downgrade():
         ("audit_logs", "ix_audit_logs_actor_created"),
         ("notifications", "ix_notifications_user_read"),
     ]:
-        op.drop_index(name, table_name=table)
+        op.drop_index(name, table_name=table, if_exists=True)

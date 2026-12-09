@@ -10,7 +10,7 @@ from sqlalchemy import String, and_, cast, delete, func, literal, literal_column
 
 from app import models as m
 from app.schemas import Document
-from app.security import audit, authorize, authorize_team, visible_query
+from app.security import audit, authorize, authorize_team, visible_query, _get_redis
 from .repositories import atomic_update, paginated
 from .schemas import ChallengeCreate, CompetitionCreate
 
@@ -875,10 +875,10 @@ def decide_review(db, actor, review_id, payload):
 
 def dashboard(db, actor):
     import json
+    _rc = None
+    _key = None
     try:
-        import redis as _redis
-        from app.config import settings as _cfg
-        _rc = _redis.Redis.from_url(_cfg.redis_url, socket_timeout=1, decode_responses=True)
+        _rc = _get_redis()
         _key = f"dashboard:{actor.id}"
         _cached = _rc.get(_key)
         if _cached:

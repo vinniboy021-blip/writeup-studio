@@ -158,9 +158,6 @@ def create_evidence(db: Session, actor: User, source: BinaryIO, filename: str, d
                     # Objects retain UUID scope; a retention sweep handles orphaned objects.
                     pass
             raise
-    if mime.startswith("image/") and getattr(settings, "queue_enabled", False):
-        from .jobs import enqueue_thumbnail
-        enqueue_thumbnail(evidence.id)
     return evidence
 
 

@@ -61,22 +61,25 @@ _LOCKOUT_WINDOW = 900    # 15 minutes
 
 
 def account_lockout_check(key: str) -> None:
-    """Raise 429 if the account has exceeded consecutive login failures."""
+    """Raise 429 if the account has exceeded consecutive login failures.
+
+    Fails closed (503) on Redis errors, consistent with rate_limit behaviour.
+    """
     safe_key = "ctf:lockout:" + digest(key)
     if settings.rate_limit_backend == "redis":
         import redis
         try:
             count = int(_get_redis().get(safe_key) or 0)
-        except redis.RedisError:
-            return
+        except redis.RedisError as exc:
+            raise HTTPException(503, "Proteção de autenticação temporariamente indisponível") from exc
         if count >= _LOCKOUT_THRESHOLD:
             raise HTTPException(429, "Conta temporariamente bloqueada por excesso de tentativas",
                                 headers={"Retry-After": str(_LOCKOUT_WINDOW)})
     else:
         now = time.monotonic()
-        safe = "ctf:rate:" + digest(safe_key)
+        safe_mem = "ctf:lockout_mem:" + safe_key
         with _rate_lock:
-            values = _attempts.get(safe, deque())
+            values = _attempts.get(safe_mem, deque())
             while values and now - values[0] >= _LOCKOUT_WINDOW:
                 values.popleft()
             if len(values) >= _LOCKOUT_THRESHOLD:
@@ -99,16 +102,16 @@ def account_lockout_record(key: str, success: bool) -> None:
                 pipe.expire(safe_key, _LOCKOUT_WINDOW)
                 pipe.execute()
         except redis.RedisError:
-            pass
+            pass  # record is best-effort; check is fail-closed
     else:
         now = time.monotonic()
-        safe = "ctf:rate:" + digest(safe_key)
+        safe_mem = "ctf:lockout_mem:" + safe_key
         with _rate_lock:
             if success:
-                _attempts.pop(safe, None)
+                _attempts.pop(safe_mem, None)
             else:
-                values = _attempts.setdefault(safe, deque())
-                _attempts.move_to_end(safe)
+                values = _attempts.setdefault(safe_mem, deque())
+                _attempts.move_to_end(safe_mem)
                 while values and now - values[0] >= _LOCKOUT_WINDOW:
                     values.popleft()
                 values.append(now)

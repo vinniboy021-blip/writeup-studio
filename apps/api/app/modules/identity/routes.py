@@ -1,3 +1,5 @@
+import secrets
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -5,7 +7,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 
 from app.config import settings
-from datetime import timedelta
 
 from app.db import utcnow
 from app.models import SessionModel, User, UserInvite
@@ -135,8 +136,15 @@ def _require_admin(actor: Actor):
 @router.post("/admin/invites", status_code=201, tags=["Admin"])
 def create_invite(data: InviteCreate, actor: Writer, db: DB):
     _require_admin(actor)
-    import secrets as _s
-    raw = _s.token_urlsafe(32)
+    if data.email:
+        existing = db.scalar(select(UserInvite).where(
+            UserInvite.email == data.email.lower(),
+            UserInvite.accepted_at.is_(None),
+            UserInvite.expires_at > utcnow(),
+        ))
+        if existing:
+            raise HTTPException(409, "Já existe convite ativo para este endereço")
+    raw = secrets.token_urlsafe(32)
     invite = UserInvite(
         token_hash=digest(raw),
         email=data.email.lower() if data.email else None,
@@ -157,8 +165,8 @@ def list_invites(actor: Actor, db: DB, page: int = Query(1, ge=1), page_size: in
     rows = db.scalars(select(UserInvite).order_by(UserInvite.created_at.desc())
                       .offset((page - 1) * page_size).limit(page_size)).all()
     items = [{"id": r.id, "email": r.email, "created_by": r.created_by,
-              "expires_at": r.expires_at, "accepted_at": r.accepted_at,
-              "accepted_by": r.accepted_by} for r in rows]
+              "created_at": r.created_at, "expires_at": r.expires_at,
+              "accepted_at": r.accepted_at, "accepted_by": r.accepted_by} for r in rows]
     return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 

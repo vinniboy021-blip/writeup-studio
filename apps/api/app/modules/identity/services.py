@@ -47,17 +47,27 @@ def _consume_invite(db: Session, token: str | None) -> UserInvite | None:
     if not token:
         return None
     h = digest(token)
+    # with_for_update() prevents two concurrent registrations from consuming the same token.
     invite = db.scalar(select(UserInvite).where(
         UserInvite.token_hash == h,
         UserInvite.accepted_at.is_(None),
         UserInvite.expires_at > utcnow(),
-    ))
+    ).with_for_update())
+    if invite is None:
+        return None
+    # Mark consumed immediately under the row lock before the user flush.
+    invite.accepted_at = utcnow()
+    db.flush()
     return invite
 
 
 def _fake_response(email: str, name: str) -> dict:
-    """Return a plausible 201 response without disclosing e-mail existence."""
-    import time as _time; _time.sleep(0.1)
+    """Return a plausible 201 without disclosing e-mail existence.
+
+    Uses password_hash.hash() to match the CPU cost of the real registration
+    path, preventing timing-based e-mail enumeration.
+    """
+    password_hash.hash(secrets.token_urlsafe(32))  # constant-time equaliser
     return {"user": {"id": __import__("uuid").uuid4().hex, "email": email, "name": name, "is_admin": False},
             "csrf_token": secrets.token_urlsafe(32)}
 
@@ -80,7 +90,6 @@ def register(db: Session, data, request: Request, response: Response):
         db.rollback()
         return _fake_response(email, data.name)
     if invite:
-        invite.accepted_at = utcnow()
         invite.accepted_by = user.id
     audit(db, user, "user.registered", "user", user.id)
     return session_response(db, user, response, request)
