@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import secrets
 import threading
 import time
@@ -44,7 +45,9 @@ def _get_redis():
 
 
 def digest(value: str) -> str:
-    return hashlib.sha256(value.encode()).hexdigest()
+    """HMAC-SHA256 keyed with SECRET_KEY. Prevents length-extension attacks on
+    tokens stored in the database (sessions, invites, download tickets)."""
+    return hmac.new(settings.secret_key.encode(), value.encode(), hashlib.sha256).hexdigest()
 
 
 def verify_password(value: str, encoded: str | None) -> bool:
@@ -151,9 +154,13 @@ def rate_limit(key: str, limit: int, window: int) -> None:
 
 def check_request_origin(request: Request) -> None:
     origin = request.headers.get("origin")
+    sec_fetch_site = request.headers.get("sec-fetch-site")
     if origin and origin.rstrip("/") not in settings.allowed_origins:
         raise HTTPException(403, "Origem não autorizada")
-    if request.headers.get("sec-fetch-site") == "cross-site" and not origin:
+    # Block cross-site and same-site fetch metadata without Origin header.
+    # Legitimate same-origin browser requests include Origin on mutations, so
+    # absence of Origin with a non-same-origin Sec-Fetch-Site is anomalous.
+    if sec_fetch_site in {"cross-site", "same-site"} and not origin:
         raise HTTPException(403, "Origem não autorizada")
 
 

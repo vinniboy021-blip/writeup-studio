@@ -28,6 +28,9 @@ from app.security import DB, correlation_id
 
 logger = logging.getLogger("ctf.api")
 logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO), format="%(message)s")
+if not settings.cookie_secure:
+    logger.warning(json.dumps({"event": "config.warning",
+                               "message": "COOKIE_SECURE=false: session cookies transmitidos em texto claro (HTTP)."}))
 requests_total = Counter("ctf_api_requests_total", "API requests", ["method", "route", "status"])
 request_duration = Histogram("ctf_api_request_seconds", "API request latency", ["method", "route"])
 
@@ -126,7 +129,12 @@ async def http_error(request: Request, exc: StarletteHTTPException):
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
-    details = [{"loc": list(error["loc"]), "msg": error["msg"], "type": error["type"]} for error in exc.errors()]
+    # In production, field paths (loc) are stripped to avoid leaking schema details.
+    include_loc = settings.environment != "production"
+    details = [
+        {**({"loc": list(e["loc"])} if include_loc else {}), "msg": e["msg"], "type": e["type"]}
+        for e in exc.errors()
+    ]
     return error_response(request, 422, {"code": "validation_error", "message": "Dados inválidos", "errors": details})
 
 

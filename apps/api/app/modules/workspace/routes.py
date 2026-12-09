@@ -4,13 +4,13 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app import models as m
 from app.db import get_db
-from app.security import authorize_team, get_actor, require_csrf
+from app.security import authorize_team, get_actor, rate_limit, require_csrf
 from . import schemas as s
 from . import services as service
 
@@ -141,7 +141,8 @@ def create_team(payload: s.TeamCreate, db: DB, actor: MutationActor):
 
 
 @router.post("/teams/invites/accept")
-def accept_invite(payload: s.AcceptInvite, db: DB, actor: MutationActor):
+def accept_invite(payload: s.AcceptInvite, request: Request, db: DB, actor: MutationActor):
+    rate_limit("invite_accept:" + actor.id, 10, 60)
     return service.accept_invite(db, actor, payload.token)
 
 

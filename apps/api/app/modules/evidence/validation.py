@@ -130,10 +130,19 @@ def validate_file(source: BinaryIO, filename: str, declared_mime: str | None) ->
         source.seek(0, 2)
         length = source.tell()
         source.seek(max(0, length - 4096))
-        if b"%%EOF" not in source.read():
+        tail = source.read()
+        if b"%%EOF" not in tail:
             raise HTTPException(422, "PDF truncado")
+        # Scan entire PDF for active-content markers (JS, remote links, etc.).
         source.seek(0)
-        metadata = {"active_content": "not_rendered", "download_only": True}
+        pdf_body = source.read()
+        source.seek(0)
+        _PDF_ACTIVE = (b"/JS", b"/JavaScript", b"/Launch", b"/EmbeddedFile",
+                       b"/RichMedia", b"/XFA", b"smb://", b"file://")
+        for marker in _PDF_ACTIVE:
+            if marker in pdf_body:
+                raise HTTPException(422, "PDF contém conteúdo ativo não permitido")
+        metadata = {"active_content": "none_detected", "download_only": True}
     elif expected == "application/vnd.tcpdump.pcap":
         if len(sample) < 24 or sample[:4] not in {b"\xd4\xc3\xb2\xa1", b"\xa1\xb2\xc3\xd4", b"\x4d\x3c\xb2\xa1", b"\xa1\xb2\x3c\x4d"}:
             raise HTTPException(422, "Cabeçalho PCAP inválido")

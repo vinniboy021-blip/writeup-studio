@@ -833,7 +833,10 @@ def decide_review(db, actor, review_id, payload):
     review = db.scalar(select(m.ReviewRequest).where(m.ReviewRequest.id == review_id).with_for_update())
     if not review:
         raise HTTPException(404, "Revisão não encontrada")
-    item = resource(db, actor, m.Writeup, review.writeup_id, "review")
+    item = db.scalar(select(m.Writeup).where(m.Writeup.id == review.writeup_id).with_for_update())
+    if not item or item.deleted_at:
+        raise HTTPException(404, "Writeup não encontrado")
+    authorize(db, actor, item, "review")
     if actor.id != review.reviewer_id or actor.id in {item.owner_id, review.requester_id}:
         raise HTTPException(403, "Somente o revisor designado pode decidir esta revisão")
     revision_author = db.scalar(

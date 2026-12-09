@@ -61,13 +61,24 @@ def _consume_invite(db: Session, token: str | None) -> UserInvite | None:
     return invite
 
 
-def _fake_response(email: str, name: str) -> dict:
+def _fake_response(email: str, name: str, response: Response) -> dict:
     """Return a plausible 201 without disclosing e-mail existence.
 
-    Uses password_hash.hash() to match the CPU cost of the real registration
-    path, preventing timing-based e-mail enumeration.
+    - password_hash.hash() equalises CPU cost (prevents timing oracle).
+    - Set-Cookie header is emitted with a random discardable token so the
+      response shape is indistinguishable from a real registration (prevents
+      Set-Cookie side-channel enumeration).
     """
     password_hash.hash(secrets.token_urlsafe(32))  # constant-time equaliser
+    response.set_cookie(
+        "ctf_session",
+        secrets.token_urlsafe(48),
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        max_age=1,  # expires immediately; never stored server-side
+        path="/",
+    )
     return {"user": {"id": __import__("uuid").uuid4().hex, "email": email, "name": name, "is_admin": False},
             "csrf_token": secrets.token_urlsafe(32)}
 
@@ -88,7 +99,7 @@ def register(db: Session, data, request: Request, response: Response):
         db.flush()
     except IntegrityError:
         db.rollback()
-        return _fake_response(email, data.name)
+        return _fake_response(email, data.name, response)
     if invite:
         invite.accepted_by = user.id
     audit(db, user, "user.registered", "user", user.id)

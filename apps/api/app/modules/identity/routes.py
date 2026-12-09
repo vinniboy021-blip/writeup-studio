@@ -31,9 +31,10 @@ Writer = Annotated[User, Depends(require_csrf)]
 
 
 def login_limit(request: Request, email: str):
-    # X-Real-IP is set by our nginx proxy (proxy_params_studio) with $remote_addr,
-    # so it reflects the actual client IP, not the container IP.
-    ip = request.headers.get("X-Real-IP") or (request.client.host if request.client else "unknown")
+    # Use the TCP peer address for the IP rate-limit bucket so clients cannot
+    # forge X-Real-IP to bypass it. X-Real-IP from nginx is only trusted for
+    # logging (see proxy_params_studio). In production the peer is always nginx.
+    ip = request.client.host if request.client else "unknown"
     rate_limit("auth:ip:" + ip, settings.login_rate_limit * 10, settings.login_rate_window_seconds)
     rate_limit("auth:account:" + email.lower(), settings.login_rate_limit, settings.login_rate_window_seconds)
     check_request_origin(request)
