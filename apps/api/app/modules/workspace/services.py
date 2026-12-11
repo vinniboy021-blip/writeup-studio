@@ -539,10 +539,21 @@ def remove_member(db, actor, team_id, user_id):
 
 def create_invite(db, actor, team_id, payload):
     authorize_team(db, actor, team_id, "manage")
+    if payload.email:
+        existing = db.scalar(
+            select(m.TeamInvite).where(
+                m.TeamInvite.team_id == team_id,
+                m.TeamInvite.email == payload.email.lower(),
+                m.TeamInvite.accepted_at.is_(None),
+                m.TeamInvite.expires_at > now(),
+            )
+        )
+        if existing:
+            raise HTTPException(409, "Já existe convite ativo para este endereço nesta equipe")
     token = secrets.token_urlsafe(32)
     invite = m.TeamInvite(
         team_id=team_id,
-        email=payload.email,
+        email=payload.email.lower() if payload.email else payload.email,
         role=payload.role,
         token_hash=digest(token),
         expires_at=now() + timedelta(days=7),

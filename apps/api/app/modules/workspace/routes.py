@@ -4,7 +4,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
@@ -142,7 +142,7 @@ def create_team(payload: s.TeamCreate, db: DB, actor: MutationActor):
 
 
 @router.post("/teams/invites/accept")
-def accept_invite(payload: s.AcceptInvite, request: Request, db: DB, actor: MutationActor):
+def accept_invite(payload: s.AcceptInvite, db: DB, actor: MutationActor):
     rate_limit("invite_accept:" + actor.id, 10, 60)
     return service.accept_invite(db, actor, payload.token)
 

@@ -5,7 +5,7 @@ import base64
 import json
 
 from fastapi import HTTPException
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, literal, or_, select, update
 
 
 def paginated(db, statement, page=1, page_size=25):
@@ -37,7 +37,6 @@ def paginated_cursor(db, statement, model, page_size=25, cursor: str | None = No
     stmt = statement.order_by(model.created_at.desc(), model.id.desc())
     if cursor:
         t, row_id = decode_cursor(cursor)
-        from sqlalchemy import or_, and_, literal
         stmt = stmt.where(
             or_(
                 model.created_at < literal(t),

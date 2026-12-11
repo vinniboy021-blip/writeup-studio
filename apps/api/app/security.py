@@ -189,11 +189,23 @@ def get_actor(request: Request, db: DB) -> User:
     actor = db.get(User, session.user_id)
     if actor is None or not actor.is_active:
         raise HTTPException(401, "Usuário indisponível")
-    # Update last_active_at at most once per minute to avoid a write on every request.
+    # Update last_active_at at most once per minute. Use a targeted UPDATE so
+    # the session object stays clean — read-only routes never call db.commit()
+    # themselves, so this is the only write on a GET. Wrapped in try/except so
+    # a transient DB hiccup never breaks authentication.
     now = utcnow()
     if session.last_active_at is None or (now - session.last_active_at).total_seconds() > 60:
-        session.last_active_at = now
-        db.commit()
+        try:
+            from sqlalchemy import update as sa_update
+            db.execute(
+                sa_update(SessionModel)
+                .where(SessionModel.id == session.id)
+                .values(last_active_at=now)
+                .execution_options(synchronize_session=False)
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
     request.state.session = session
     request.state.actor_id = actor.id
     return actor
