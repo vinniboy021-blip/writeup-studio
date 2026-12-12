@@ -38,6 +38,7 @@ def studio(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "ai_enabled", False)
     monkeypatch.setattr(settings, "login_rate_limit", 100)
     monkeypatch.setattr(settings, "rate_limit_backend", "memory")
+    monkeypatch.setattr(settings, "registration_enabled", True)
     monkeypatch.setattr(jobs, "SessionLocal", factory)
     monkeypatch.setattr(evidence_jobs, "SessionLocal", factory)
     api = FastAPI()
@@ -169,18 +170,18 @@ def test_evidence_links_scope_section_version_and_removal(studio):
     writeup = create(studio, shared=True)
     private = upload(studio)
     uri = f'/api/v1/writeups/{writeup["id"]}/evidences'
-    assert clients["owner"].post(uri, json={"evidence_id": private["id"]}).status_code == 422
+    assert clients["owner"].post(uri, json={"evidence_id": private["id"], "expected_version": 1}).status_code == 422
     evidence = upload(studio, shared=True)
-    assert clients["owner"].post(uri, json={"evidence_id": evidence["id"], "section_id": "missing"}).status_code == 422
-    added = clients["owner"].post(uri, json={"evidence_id": evidence["id"], "section_id": "objective"})
+    assert clients["owner"].post(uri, json={"evidence_id": evidence["id"], "section_id": "missing", "expected_version": 1}).status_code == 422
+    added = clients["owner"].post(uri, json={"evidence_id": evidence["id"], "section_id": "objective", "expected_version": 1})
     assert added.status_code == 201, added.text
     assert added.json()["writeup_version"] == 2
     assert clients["reviewer"].get(uri).json()["items"][0]["evidence_id"] == evidence["id"]
-    reordered = clients["editor"].post(uri, json={"evidence_id": evidence["id"], "position": 4})
+    reordered = clients["editor"].post(uri, json={"evidence_id": evidence["id"], "position": 4, "expected_version": 2})
     assert reordered.json()["writeup_version"] == 3
-    assert clients["viewer"].delete(uri + "/" + evidence["id"]).status_code == 403
-    assert clients["owner"].delete(uri + "/" + evidence["id"]).json()["writeup_version"] == 4
-    assert clients["owner"].delete(uri + "/" + evidence["id"]).status_code == 404
+    assert clients["viewer"].delete(uri + "/" + evidence["id"] + "?expected_version=3").status_code == 403
+    assert clients["owner"].delete(uri + "/" + evidence["id"] + "?expected_version=3").json()["writeup_version"] == 4
+    assert clients["owner"].delete(uri + "/" + evidence["id"] + "?expected_version=4").status_code == 404
 
 
 def test_approval_invalidated_by_save_and_public_expiry_revocation(studio):
@@ -250,7 +251,7 @@ def test_export_frozen_derivative_images_zip_original_optin_and_public_image(stu
     item = create(studio, shared=True)
     evidence = upload(studio, shared=True)
     uri = f'/api/v1/writeups/{item["id"]}'
-    linked = clients["owner"].post(uri + "/evidences", json={"evidence_id": evidence["id"]})
+    linked = clients["owner"].post(uri + "/evidences", json={"evidence_id": evidence["id"], "expected_version": 1})
     assert linked.status_code == 201
     # Public evidence selection must use a derived version, never the protected original.
     approved(studio, {**item, "version": 2})

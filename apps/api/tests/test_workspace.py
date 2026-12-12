@@ -5,6 +5,7 @@ from datetime import timedelta
 import hashlib
 
 from fastapi import FastAPI, HTTPException
+from app.security import digest
 from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import select
@@ -189,7 +190,7 @@ def test_invites_email_expiry_single_use_no_role_escalation(workspace):
         db, users["owner"], team.id, s.InviteInput(email=users["outsider"].email, role="editor")
     )
     stored = db.get(m.TeamInvite, invite["id"])
-    assert stored.token_hash == hashlib.sha256(invite["token"].encode()).hexdigest()
+    assert stored.token_hash == digest(invite["token"])
     assert stored.token_hash != invite["token"]
     expect_http(403, lambda: service.accept_invite(db, users["viewer"], invite["token"]))
     accepted = service.accept_invite(db, users["outsider"], invite["token"])
@@ -376,7 +377,7 @@ def workspace_client(workspace):
         db.add(
             m.SessionModel(
                 user_id=user.id,
-                token_hash=hashlib.sha256(f"session-{role}".encode()).hexdigest(),
+                token_hash=digest(f"session-{role}"),
                 csrf_token=f"csrf-{role}",
                 expires_at=service.now() + timedelta(hours=1),
             )

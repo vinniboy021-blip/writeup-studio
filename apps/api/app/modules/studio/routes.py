@@ -165,7 +165,7 @@ def link_evidence(writeup_id: str, data: EvidenceLink, db: DB, actor: Mutator):
     if relation:
         relation.section_id, relation.position = data.section_id, data.position
     else:
-        relation = WriteupEvidence(writeup_id=row.id, **data.model_dump())
+        relation = WriteupEvidence(writeup_id=row.id, **data.model_dump(exclude={"expected_version"}))
         db.add(relation)
     db.add(EvidenceEvent(evidence_id=evidence.id, actor_id=actor.id, event_type="inclusion",
                          details={"writeup_id": row.id, "section_id": data.section_id}))

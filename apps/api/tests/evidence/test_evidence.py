@@ -39,6 +39,7 @@ def evidence_env(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "max_upload_bytes", 20 * 1024 * 1024)
     monkeypatch.setattr(settings, "login_rate_limit", 100)
     monkeypatch.setattr(settings, "rate_limit_backend", "memory")
+    monkeypatch.setattr(settings, "registration_enabled", True)
     monkeypatch.setattr(jobs, "SessionLocal", sessions)
     api = FastAPI()
     api.include_router(identity_router, prefix="/api/v1")

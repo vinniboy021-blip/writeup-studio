@@ -137,7 +137,7 @@ def test_viewer_can_read_and_export_but_cannot_mutate_collaboration(secure_works
         ("patch", uri, {"expected_version": 1, "title": "Forbidden"}),
         ("post", uri + "/comments", {"body": "Forbidden"}),
         ("post", uri + "/reviews", {"reviewer_id": env["actors"]["reviewer"]["id"]}),
-        ("post", uri + "/evidences", {"evidence_id": ev["id"]}),
+        ("post", uri + "/evidences", {"evidence_id": ev["id"], "expected_version": 1}),
         ("patch", f'/api/v1/evidences/{ev["id"]}', {"expected_version": 1, "name": "Forbidden"}),
         ("post", f'/api/v1/evidences/{ev["id"]}/annotations', {"expected_version": 1, "data": {"width": 32, "height": 24, "shapes": []}}),
         ("post", f'/api/v1/teams/{env["team_id"]}/invites', {"email": "new@example.org"}),

@@ -59,6 +59,7 @@ def client(engine, tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "storage_backend", "local")
     monkeypatch.setattr(settings, "queue_enabled", False)
     monkeypatch.setattr(settings, "rate_limit_backend", "memory")
+    monkeypatch.setattr(settings, "registration_enabled", True)
     _attempts.clear()
     app.dependency_overrides[get_db] = override_db
     with TestClient(app, raise_server_exceptions=True) as result:

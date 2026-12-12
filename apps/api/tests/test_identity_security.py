@@ -160,6 +160,7 @@ def test_production_configuration_fails_closed():
         cors_origins="https://ctf.example.org",
         rate_limit_backend="redis",
         queue_enabled=True,
+        metrics_token="a" * 16,
         _env_file=None,
     )
     assert valid.cookie_secure

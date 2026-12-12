@@ -39,7 +39,6 @@ def test_s3_private_bucket_put_stream_read_no_overwrite_delete(monkeypatch):
     monkeypatch.setattr(settings, "s3_secret_key", "testing")
     monkeypatch.setattr(settings, "s3_region", "us-east-1")
     monkeypatch.setattr(settings, "s3_bucket", "private-evidences")
-    storage._s3_client.cache_clear()
     client = storage.get_client()
     client.create_bucket(Bucket=settings.s3_bucket)
     storage.check_storage()
@@ -58,4 +57,4 @@ def test_s3_private_bucket_put_stream_read_no_overwrite_delete(monkeypatch):
     from botocore.exceptions import ClientError
     with pytest.raises(ClientError):
         storage.read_object("original/proof.log")
-    storage._s3_client.cache_clear()
+
