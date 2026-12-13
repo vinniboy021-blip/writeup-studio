@@ -44,7 +44,8 @@ def _escape_like(value: str) -> str:
 def list_evidences(db: DB, actor: Actor, page: int = Query(1, ge=1), page_size: int = Query(24, ge=1, le=100),
                    q: str = Query("", max_length=300), tag: str | None = Query(None, max_length=80),
                    challenge_id: str | None = None, team_id: str | None = None, mime_type: str | None = None,
-                   sort: Literal["newest", "oldest", "name", "manual"] = "newest"):
+                   sort: Literal["newest", "oldest", "name", "manual"] = "newest",
+                   cursor: str | None = Query(default=None, max_length=256)):
     stmt = visible_query(select(Evidence), Evidence, actor, db).where(Evidence.deleted_at.is_(None))
     if q:
         pattern = f"%{_escape_like(q)}%"
@@ -60,6 +61,10 @@ def list_evidences(db: DB, actor: Actor, page: int = Query(1, ge=1), page_size: 
         stmt = stmt.where(Evidence.mime_type == mime_type)
     orders = {"newest": Evidence.received_at.desc(), "oldest": Evidence.received_at.asc(),
               "name": Evidence.name.asc(), "manual": Evidence.metadata_json["manual_order"].as_integer().asc()}
+    if cursor is not None and sort == "newest":
+        from app.modules.workspace.repositories import paginated_cursor
+        rows, next_cursor = paginated_cursor(db, stmt, Evidence, page_size, cursor)
+        return {"items": [evidence_out(r) for r in rows], "next_cursor": next_cursor}
     return _page(db, stmt.order_by(orders[sort], Evidence.id), page, page_size, evidence_out)
 
 

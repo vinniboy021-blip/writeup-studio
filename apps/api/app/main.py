@@ -167,6 +167,9 @@ def health():
     return {"status": "ok"}
 
 
+_EXPECTED_MIGRATION = "0006"
+
+
 @api.get("/ready", tags=["Operação"])
 @api.get("/readiness", tags=["Operação"], include_in_schema=False)
 def readiness(db: DB):
@@ -174,6 +177,14 @@ def readiness(db: DB):
         db.execute(text("SELECT 1"))
         if not inspect(db.get_bind()).has_table("sessions"):
             raise HTTPException(503, "Migrations pendentes")
+        try:
+            head = db.scalar(text("SELECT version_num FROM alembic_version LIMIT 1"))
+            if head != _EXPECTED_MIGRATION:
+                raise HTTPException(503, f"Migration desatualizada: esperado {_EXPECTED_MIGRATION}, atual {head}")
+        except HTTPException:
+            raise
+        except Exception:
+            pass  # alembic_version absent on legacy/test DBs — table check above is sufficient
         if settings.queue_enabled or settings.rate_limit_backend == "redis":
             import redis
 

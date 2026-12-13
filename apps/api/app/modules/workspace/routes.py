@@ -141,6 +141,11 @@ def create_team(payload: s.TeamCreate, db: DB, actor: MutationActor):
     return service.create_team(db, actor, payload)
 
 
+@router.get("/teams/invites/preview")
+def preview_invite(db: DB, actor: Actor, token: str = Query(..., max_length=128)):
+    return service.preview_invite(db, actor, token)
+
+
 @router.post("/teams/invites/accept")
 def accept_invite(payload: s.AcceptInvite, db: DB, actor: MutationActor):
     rate_limit("invite_accept:" + actor.id, 10, 60)

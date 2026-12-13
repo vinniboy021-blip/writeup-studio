@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     metrics_token: str = ""
     log_level: str = "INFO"
     retention_days: int = Field(90, ge=1, le=36500)
+    webhook_url: str = ""
+    webhook_secret: str = ""  # HMAC-SHA256 signature key for outbound webhooks
 
     @property
     def allowed_origins(self) -> list[str]:

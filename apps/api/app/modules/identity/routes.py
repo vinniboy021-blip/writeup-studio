@@ -88,6 +88,23 @@ def sessions(request: Request, actor: Actor, db: DB):
     return {"items": items, "total": len(items), "page": 1, "page_size": 100}
 
 
+@router.delete("/sessions")
+def revoke_all_sessions(request: Request, response: Response, actor: Writer, db: DB):
+    """Revoke every session except the current one (panic button)."""
+    db.execute(
+        update(SessionModel)
+        .where(
+            SessionModel.user_id == actor.id,
+            SessionModel.id != request.state.session.id,
+            SessionModel.revoked_at.is_(None),
+        )
+        .values(revoked_at=utcnow())
+    )
+    audit(db, actor, "session.revoked_all", "user", actor.id)
+    db.commit()
+    return {"ok": True, "kept_session_id": request.state.session.id}
+
+
 @router.delete("/sessions/{session_id}")
 def revoke_session(session_id: str, request: Request, response: Response, actor: Writer, db: DB):
     session = db.get(SessionModel, session_id)

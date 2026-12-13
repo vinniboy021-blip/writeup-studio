@@ -573,6 +573,30 @@ def create_invite(db, actor, team_id, payload):
     }
 
 
+def preview_invite(db, actor, token):
+    """Return team and role info without consuming the invite."""
+    token_hash = digest(token)
+    invite = db.scalar(
+        select(m.TeamInvite).where(
+            m.TeamInvite.token_hash == token_hash,
+            m.TeamInvite.accepted_at.is_(None),
+            m.TeamInvite.expires_at > now(),
+        )
+    )
+    if not invite:
+        raise HTTPException(410, "Convite inválido ou expirado")
+    if invite.email.lower() != actor.email.lower():
+        raise HTTPException(403, "Este convite pertence a outro email")
+    team = db.get(m.Team, invite.team_id)
+    return {
+        "team_id": invite.team_id,
+        "team_name": team.name if team else None,
+        "role": invite.role,
+        "expires_at": invite.expires_at,
+        "email": invite.email,
+    }
+
+
 def accept_invite(db, actor, token):
     token_hash = digest(token)
     invite = db.scalar(select(m.TeamInvite).where(m.TeamInvite.token_hash == token_hash).with_for_update())
@@ -874,6 +898,14 @@ def decide_review(db, actor, review_id, payload):
     review.comment = payload.comment
     review.decided_at = now()
     notify(db, item.owner_id, "review_decision", "Decisão de revisão recebida", item.id, payload.comment)
+    from app.webhook import emit as webhook_emit
+    webhook_emit("review.decided", {
+        "review_id": review.id,
+        "writeup_id": item.id,
+        "decision": payload.decision,
+        "reviewer_id": actor.id,
+        "version": review.version,
+    })
     audit(
         db,
         actor,
