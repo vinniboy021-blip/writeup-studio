@@ -13,11 +13,11 @@ Content-Type: application/json
 {"name":"Seu nome","email":"voce@example.org","password":"uma-senha-longa-escolhida-por-voce"}
 ```
 
-Emails/senhas no exemplo são ilustrativos; não são contas pré-instaladas. Registro pode ser desabilitado pela operação. `GET /auth/sessions` e `DELETE /auth/sessions/{id}` permitem revisar/revogar sessões próprias.
+Emails/senhas no exemplo são ilustrativos; não são contas pré-instaladas. Registro pode ser desabilitado pela operação. `GET /auth/sessions` e `DELETE /auth/sessions/{id}` permitem revisar/revogar sessões próprias. `DELETE /auth/sessions` revoga todas as sessões do usuário atual exceto a sessão em uso; retorna `{ok: true, kept_session_id: <id>}` e registra auditoria `session.revoked_all`.
 
 ## Paginação e erros
 
-Listagens retornam `{items,total,page,page_size}`. Os limites são validados por rota; valores fora dos limites retornam 422. Erros da aplicação incluem `error.code`, `error.message`, detalhes seguros e `request_id`; entradas de validação não refletem senhas ou documentos completos no erro. Use o identificador de requisição para correlação com logs.
+Listagens retornam `{items,total,page,page_size}`. `GET /evidences` suporta paginação por cursor quando `sort=newest`: passe `?cursor=<opaque>` para obter a próxima página; nesse modo a resposta é `{items, next_cursor}` em vez do envelope com `total/page/page_size`. Omitir `cursor` retorna a primeira página. Os limites são validados por rota; valores fora dos limites retornam 422. Erros da aplicação incluem `error.code`, `error.message`, detalhes seguros e `request_id`; entradas de validação não refletem senhas ou documentos completos no erro. Use o identificador de requisição para correlação com logs.
 
 | HTTP | Significado |
 |---|---|
@@ -51,6 +51,14 @@ Envie esse corpo ao `PATCH /writeups/{id}`. Somente uma requisição com versão
 `POST /evidences` aceita multipart `file`, nome/descrição/origem, `captured_at` ISO com fuso, tags, desafio/equipe e visibilidade privada/equipe. O recebimento é gerado pelo servidor. Downloads, thumbnails, versões e anotações exigem autorização. `POST /evidences/{id}/annotations` recebe `{expected_version,data}` com schema versionado; o original não é sobrescrito.
 
 Associações a documentos usam `/writeups/{id}/evidences`. Os recursos precisam ser visíveis ao usuário e pertencer a workspaces compatíveis. O retorno de associação inclui a nova versão de writeup; o editor deve atualizar sua versão antes do próximo autosave.
+
+## Convites de equipe
+
+`GET /teams/invites/preview` pré-visualiza um convite antes de aceitar. Requer o token de convite e sessão autenticada. Valida que o token existe, não expirou e pertence ao e-mail do usuário autenticado. Retorna `{team_id, team_name, role, expires_at, email}`. Retorna 410 se o token for inválido ou expirado; 403 se o e-mail divergir.
+
+## Webhooks de saída
+
+Quando `WEBHOOK_URL` está configurado, decisões de revisão disparam um POST assíncrono (daemon thread, sem bloquear a requisição) com evento `review.decided`. O payload é `{writeup_id, decision, reviewer_id, review_id}`. Quando `WEBHOOK_SECRET` está configurado, o request inclui o header `X-CTF-Signature: sha256=<hmac>` assinado com HMAC-SHA256. Veja variáveis `WEBHOOK_URL` e `WEBHOOK_SECRET` em [CONFIGURATION.md](CONFIGURATION.md).
 
 ## Revisão, entrega e integrações
 

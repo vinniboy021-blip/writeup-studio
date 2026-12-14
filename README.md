@@ -29,9 +29,11 @@ Acesse `http://localhost:8080`. Em desenvolvimento a OpenAPI fica em `/docs` e `
 
 - Competições, desafios, equipes com RBAC (gestor, editor, revisor, visualizador)
 - Editor Markdown com autosave, versões imutáveis, diff e restauração
-- Evidências com MIME real via `libmagic`, SHA-256, anotações e timeline
-- Revisão independente com snapshot por versão aprovada
+- Evidências com MIME real via `libmagic`, SHA-256, anotações e timeline; paginação por cursor disponível (`sort=newest`)
+- Revisão independente com snapshot por versão aprovada; webhooks de saída opcionais com assinatura HMAC-SHA256
 - Exportação em Markdown, HTML, PDF e JSON
+- Gestão de sessões com revogação individual e em massa (`DELETE /auth/sessions`)
+- Pré-visualização de convites de equipe antes de aceitar (`GET /teams/invites/preview`)
 - IA opcional com proveniência e revisão humana obrigatória
 - Kali MCP autenticado para coleta tipada de artefatos
 - Backup com dump PostgreSQL + objetos + manifesto SHA-256
@@ -58,7 +60,7 @@ npm run typecheck && npm run lint && npm test -- --run && npm run build
 
 ## Produção
 
-Siga [docs/INSTALLATION.md](docs/INSTALLATION.md), use `docker-compose.prod.yml`, TLS válido, serviços privados e secret manager. O pipeline exige jobs **api**, **web**, **backup** e **e2e** verdes antes de merge.
+Siga [docs/INSTALLATION.md](docs/INSTALLATION.md), use `docker-compose.prod.yml`, TLS válido, serviços privados e secret manager. Variáveis adicionais: `SESSION_INACTIVITY_HOURS` (revogação por inatividade), `WEBHOOK_URL` e `WEBHOOK_SECRET` (webhooks de saída). O pipeline exige jobs **api**, **web**, **backup** e **e2e** verdes antes de merge.
 
 ## Documentação
 

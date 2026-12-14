@@ -1,5 +1,17 @@
 # Changelog
 
+## Não lançado — 2026-12-14
+
+### Novas funcionalidades
+- `GET /teams/invites/preview` — pré-visualiza convite de equipe antes de aceitar; valida token, expiração e e-mail do usuário autenticado; retorna `{team_id, team_name, role, expires_at, email}`; 410 se inválido/expirado, 403 se e-mail divergente
+- `DELETE /auth/sessions` — revoga todas as sessões do usuário atual exceto a sessão em uso; retorna `{ok: true, kept_session_id}`; registra auditoria `session.revoked_all`
+- Paginação por cursor em `GET /evidences`: aceita `?cursor=<opaque>` com `sort=newest`; retorna `{items, next_cursor}` nesse modo
+- Webhooks de saída em decisões de revisão: POST assíncrono (daemon thread) com evento `review.decided` quando `WEBHOOK_URL` configurado; assinatura HMAC-SHA256 no header `X-CTF-Signature` quando `WEBHOOK_SECRET` configurado
+
+### Infraestrutura
+- `scripts/rotate_secret_key.py` — rotação de `SECRET_KEY`: revoga todas as sessões ativas e expira convites pendentes; uso: `OLD_SECRET_KEY=<old> NEW_SECRET_KEY=<new> DATABASE_URL=<url> python scripts/rotate_secret_key.py`
+- `GET /ready` agora verifica `alembic_version == "0006"`; retorna 503 com mensagem clara se a migração estiver desatualizada
+
 ## Não lançado — 2026-11-22
 
 ### Qualidade de código

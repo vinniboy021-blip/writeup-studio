@@ -15,6 +15,14 @@ A aplicação lê variáveis do ambiente ou de um arquivo `.env`. Em produção 
 | `REDIS_URL` | redis://redis:6379/0 | Obrigatório quando Redis for backend |
 | `REGISTRATION_ENABLED` | `true` | Desabilite após criar contas iniciais |
 | `SESSION_TTL_HOURS` | `24` | 1–720 horas |
+| `SESSION_INACTIVITY_HOURS` | `0` | 0–720 h; revoga sessão após inatividade. `0` = desabilitado |
+
+## Webhooks de saída (opcional)
+
+| Variável | Descrição |
+|---|---|
+| `WEBHOOK_URL` | URL de destino para webhooks de saída; vazio = desabilitado |
+| `WEBHOOK_SECRET` | Chave HMAC-SHA256 para assinar webhooks; vazio = sem assinatura |
 
 ## Storage S3 / MinIO
 
@@ -86,4 +94,4 @@ docker compose --env-file .env.production \
 
 ## Rotação de credenciais
 
-Consulte [OPERATIONS.md](OPERATIONS.md) para o procedimento de rotação e o comportamento do cache S3 durante restarts.
+Consulte [OPERATIONS.md](OPERATIONS.md) para o procedimento de rotação e o comportamento do cache S3 durante restarts. Para rotação de `SECRET_KEY`, use o script `scripts/rotate_secret_key.py`.

@@ -2,7 +2,7 @@
 
 ## Identidade e sessões
 
-Senhas usam Argon2id sem fallback. O banco guarda hash do token de sessão; o cookie é HttpOnly, SameSite=Lax e Secure obrigatório em produção. Sessões expiram e podem ser revogadas. Mutações autenticadas exigem token CSRF e origem permitida. CORS usa origens explícitas; registro e login têm rate limiting, com Redis obrigatório em produção. Segredos fracos e configuração de produção com SQLite/HTTP/cookie inseguro são rejeitados.
+Senhas usam Argon2id sem fallback. O banco guarda hash do token de sessão; o cookie é HttpOnly, SameSite=Lax e Secure obrigatório em produção. Sessões expiram e podem ser revogadas individualmente (`DELETE /auth/sessions/{id}`) ou em massa (`DELETE /auth/sessions`, que revoga todas exceto a sessão atual). `SESSION_INACTIVITY_HOURS` (padrão `0` = desabilitado) revoga automaticamente sessões inativas. Mutações autenticadas exigem token CSRF e origem permitida. CORS usa origens explícitas; registro e login têm rate limiting, com Redis obrigatório em produção. Segredos fracos e configuração de produção com SQLite/HTTP/cookie inseguro são rejeitados.
 
 ## Papéis e escopo
 
@@ -29,6 +29,10 @@ Publicação usa snapshot de uma revisão aprovada, com confirmação explícita
 ## Integrações
 
 Endpoints Ollama, S3 e MCP são configurados pela operação; usuários finais não podem escolher destinos de rede. IA externa exige consentimento. O bridge Kali usa ferramentas tipadas, bytes de evidências autorizadas e `shell=False`, sem caminhos arbitrários. MCP e IA podem transportar dados privados para os destinos configurados; restrinja credenciais e redes de acordo com a implantação.
+
+## Webhooks de saída
+
+Webhooks são opt-in via `WEBHOOK_URL`. Quando configurados, decisões de revisão enviam o payload `{writeup_id, decision, reviewer_id, review_id}` para o destino configurado. O envio ocorre em daemon thread e não bloqueia a requisição. Quando `WEBHOOK_SECRET` está definido, cada request inclui o header `X-CTF-Signature: sha256=<hmac>` assinado com HMAC-SHA256, garantindo autenticidade. O destinatário deve validar a assinatura antes de processar o payload. Dados de writeup (IDs e decisão) são transmitidos ao destino configurado; restrinja `WEBHOOK_URL` a endpoints internos ou parceiros confiáveis.
 
 ## Operação
 

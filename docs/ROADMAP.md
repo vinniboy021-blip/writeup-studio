@@ -1,6 +1,6 @@
 # Roadmap
 
-## Status atual (2026-11-22)
+## Status atual (2026-12-14)
 
 Todos os critérios técnicos de release estão atendidos:
 
@@ -29,6 +29,9 @@ Itens de governança pendentes (bloqueiam release formal):
 | SCIM / SSO (SAML 2.0 / OIDC) | Baixa | Para organizações com IdP corporativo |
 | Rate limiting distribuído por usuário no Nginx | Média | Hoje por IP; adicionar `$http_x_user_id` |
 | Notificações em tempo real (SSE) | Baixa | Hoje polling; SSE via Redis Pub/Sub |
+| ~~Paginação por cursor em evidências~~ | ~~Média~~ | Concluído em 2026-12-14 |
+| ~~Webhooks de saída em revisões~~ | ~~Média~~ | Concluído em 2026-12-14 |
+| ~~Healthcheck de migração Alembic em `/ready`~~ | ~~Alta~~ | Concluído em 2026-12-14 |
 
 ## Critérios para v1.0 (release formal)
 

@@ -2,7 +2,7 @@
 
 ## Saúde
 
-/api/v1/health confirma processo. /api/v1/ready valida banco, Redis e storage. /api/v1/metrics é somente interno e autenticado; produção bloqueia docs, métricas e readiness no Nginx público.
+/api/v1/health confirma processo. /api/v1/ready valida banco, Redis e storage; também verifica se a versão Alembic é `0006` — retorna 503 com mensagem `"Migration desatualizada: esperado 0006, atual <X>"` se divergir. /api/v1/metrics é somente interno e autenticado; produção bloqueia docs, métricas e readiness no Nginx público.
 
 ## Backup e restore
 
@@ -25,7 +25,8 @@ As configurações (`SECRET_KEY`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `KALI_MCP_TO
 Procedimento de rotação de `SECRET_KEY`:
 1. Gere novo valor: `python -c "import secrets; print(secrets.token_urlsafe(48))"`
 2. Atualize a secret no seu gerenciador de segredos
-3. Reinicie os contêineres API (sessões existentes tornam-se inválidas; usuários precisam fazer login novamente)
+3. Execute o script de rotação: `OLD_SECRET_KEY=<old> NEW_SECRET_KEY=<new> DATABASE_URL=<url> python scripts/rotate_secret_key.py` — o script revoga todas as sessões ativas e expira convites pendentes (tokens são HMAC; não é possível re-derivá-los com a nova chave)
+4. Reinicie os contêineres API para que o novo valor seja carregado
 
 ## Rate limit por IP
 
