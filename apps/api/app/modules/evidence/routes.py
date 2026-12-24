@@ -61,7 +61,9 @@ def list_evidences(db: DB, actor: Actor, page: int = Query(1, ge=1), page_size: 
         stmt = stmt.where(Evidence.mime_type == mime_type)
     orders = {"newest": Evidence.received_at.desc(), "oldest": Evidence.received_at.asc(),
               "name": Evidence.name.asc(), "manual": Evidence.metadata_json["manual_order"].as_integer().asc()}
-    if cursor is not None and sort == "newest":
+    if cursor is not None and sort != "newest":
+        raise HTTPException(422, "Cursor só é suportado com sort=newest")
+    if cursor is not None:
         from app.modules.workspace.repositories import paginated_cursor
         rows, next_cursor = paginated_cursor(db, stmt, Evidence, page_size, cursor)
         return {"items": [evidence_out(r) for r in rows], "next_cursor": next_cursor}
@@ -71,7 +73,7 @@ def list_evidences(db: DB, actor: Actor, page: int = Query(1, ge=1), page_size: 
 @router.post("/evidences", status_code=201)
 def upload_evidence(db: DB, actor: Writer, file: UploadFile = File(...),
                     name: str | None = Form(None, max_length=240), description: str = Form("", max_length=10000),
-                    origin: str = Form("", max_length=1000), team_id: str | None = Form(None),
+                    origin: str = Form("", max_length=500), team_id: str | None = Form(None),
                     challenge_id: str | None = Form(None), captured_at: datetime | None = Form(None),
                     tags: str = Form("[]", max_length=4096), visibility: Literal["private", "team"] = Form("private")):
     try:

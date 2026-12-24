@@ -72,9 +72,11 @@ def markdown_text(snapshot, images=None):
     if snapshot.get("evidences"):
         pieces += ["", "## Evidências autorizadas", ""]
         for item in snapshot["evidences"]:
-            pieces.append(f"- {item['name']} — SHA-256: `{item['sha256']}`; origem: {item['origin']}")
+            safe_name = bleach.clean(str(item["name"]), tags=[], strip=True)
+            safe_origin = bleach.clean(str(item["origin"]), tags=[], strip=True)
+            pieces.append(f"- {safe_name} — SHA-256: `{item['sha256']}`; origem: {safe_origin}")
             if item["id"] in images:
-                pieces += ["", f"![{item['name']}]({images[item['id']]['data_url']})"]
+                pieces += ["", f"![{safe_name}]({images[item['id']]['data_url']})"]
     return "\n".join(pieces) + "\n"
 
 
@@ -109,6 +111,7 @@ def render_markdown(content, images=None):
               "ul", "ol", "li", "code", "pre", "a", "img", "hr", "br", "table", "thead", "tbody",
               "tr", "th", "td", "span", "div"},
         attributes=_allowed_attrs,
+        protocols={"http", "https", "mailto", "data"},
         strip=True)
 
 
@@ -148,7 +151,6 @@ def pdf_document(snapshot, options, images):
     from PIL import Image as PILImage
     from reportlab.lib import colors
     from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.lib.utils import ImageReader
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Preformatted, Table, TableStyle, Image
     output = BytesIO()
     styles = getSampleStyleSheet()

@@ -60,7 +60,7 @@ def generate(production: bool, origin: str) -> dict[str, str]:
         "POSTGRES_PASSWORD": password,
         "DATABASE_URL": f"postgresql+psycopg://ctf:{password}@db:5432/ctf",
         "SECRET_KEY": secrets.token_hex(48), "COOKIE_SECURE": "true" if production else "false",
-        "CORS_ORIGINS": origin, "SESSION_TTL_HOURS": "24", "REGISTRATION_ENABLED": "true",
+        "CORS_ORIGINS": origin, "SESSION_TTL_HOURS": "24", "REGISTRATION_ENABLED": "false",
         "REDIS_PASSWORD": secrets.token_hex(32), "RATE_LIMIT_BACKEND": "redis",
         "QUEUE_ENABLED": "true", "QUEUE_EAGER": "false", "QUEUE_NAME": "ctf-studio",
         "MAX_UPLOAD_BYTES": "20971520", "MAX_DOCUMENT_BYTES": "2097152",
@@ -76,7 +76,7 @@ def generate(production: bool, origin: str) -> dict[str, str]:
         "KALI_MCP_TOKEN": secrets.token_hex(32), "KALI_TIMEOUT_SECONDS": "30",
         "KALI_ALLOWED_TOOLS": "system_info,artifact_hash,artifact_file,artifact_strings,artifact_json_summary",
         "METRICS_ENABLED": "true", "METRICS_TOKEN": secrets.token_hex(32), "LOG_LEVEL": "INFO",
-        "GRAFANA_ADMIN_USER": "admin", "GRAFANA_ADMIN_PASSWORD": secrets.token_hex(32),
+        "GRAFANA_ADMIN_USER": "grafana-" + secrets.token_hex(4), "GRAFANA_ADMIN_PASSWORD": secrets.token_hex(32),
         "GRAFANA_PORT": "3001", "BACKUP_UID": str(os.getuid()), "BACKUP_GID": str(os.getgid()),
         "BACKUP_RETENTION_DAYS": "30", "RPO_TARGET_HOURS": "24", "RTO_TARGET_HOURS": "4",
     }

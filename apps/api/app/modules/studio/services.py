@@ -4,7 +4,7 @@ import difflib
 import json
 
 from fastapi import HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import update
 
 from app.config import settings
 from app.models import ReviewRequest, Writeup, WriteupRevision

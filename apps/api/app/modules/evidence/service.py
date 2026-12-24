@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import tempfile
 import uuid
 from datetime import datetime, timezone
@@ -21,6 +22,9 @@ from .rendering import render_annotation, thumbnail
 from .schemas import AnnotationCreate, EvidencePatch
 from .storage import delete_object, put_object, read_object
 from .validation import validate_file
+
+
+logger = logging.getLogger(__name__)
 
 
 def utcnow():
@@ -89,7 +93,7 @@ def create_evidence(db: Session, actor: User, source: BinaryIO, filename: str, d
     _relation(db, actor, team_id, challenge_id, visibility)
     filename = _clean_name(filename)
     display_name = _clean_name(name or filename)
-    if len(description) > 10000 or len(origin) > 1000:
+    if len(description) > 10000 or len(origin) > 500:
         raise HTTPException(422, "Descrição ou origem acima do limite")
     if captured_at is not None:
         if captured_at.tzinfo is None:
@@ -97,8 +101,11 @@ def create_evidence(db: Session, actor: User, source: BinaryIO, filename: str, d
         captured_at = captured_at.astimezone(timezone.utc)
     if visibility not in {"private", "team"}:
         raise HTTPException(422, "Evidências não podem ser publicadas pelo upload")
-    tags = EvidencePatch.clean_tags(tags or [])
-    EvidencePatch.bounded_metadata(metadata)
+    try:
+        tags = EvidencePatch.clean_tags(tags or [])
+        EvidencePatch.bounded_metadata(metadata)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     keys: list[str] = []
     size = 0
     sha = hashlib.sha256()
@@ -137,7 +144,11 @@ def create_evidence(db: Session, actor: User, source: BinaryIO, filename: str, d
                     from .jobs import enqueue_thumbnail
                     db.commit()
                     db.refresh(evidence)
-                    enqueue_thumbnail(evidence.id)
+                    try:
+                        enqueue_thumbnail(evidence.id)
+                    except Exception:
+                        # O original já foi persistido; falha de miniatura nunca pode apagá-lo.
+                        logger.exception("thumbnail_enqueue_failed", extra={"evidence_id": evidence.id})
                     return evidence
                 spool.seek(0)
                 preview = thumbnail(spool.read())

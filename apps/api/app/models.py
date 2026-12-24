@@ -45,6 +45,7 @@ class User(Identified, Created, Base):
 
 class SessionModel(Identified, Created, Base):
     __tablename__ = "sessions"
+    __table_args__ = (Index("ix_sessions_last_active_at", "last_active_at"),)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     csrf_token: Mapped[str] = mapped_column(String(64))
@@ -181,7 +182,7 @@ class Writeup(Scoped, Base):
 
 class WriteupRevision(Identified, Created, Base):
     __tablename__ = "writeup_revisions"
-    __table_args__ = (UniqueConstraint("writeup_id", "version", name="uq_writeup_revision"),)
+    __table_args__ = (UniqueConstraint("writeup_id", "version", name="uq_writeup_revision"), Index("ix_writeup_revisions_writeup_version", "writeup_id", "version"),)
     writeup_id: Mapped[str] = mapped_column(ForeignKey("writeups.id", ondelete="CASCADE"), index=True)
     version: Mapped[int] = mapped_column(Integer)
     title: Mapped[str] = mapped_column(String(240))
@@ -240,7 +241,7 @@ class Evidence(Scoped, Base):
 
 class EvidenceVersion(Identified, Created, Base):
     __tablename__ = "evidence_versions"
-    __table_args__ = (UniqueConstraint("evidence_id", "version", "kind", name="uq_evidence_version"),)
+    __table_args__ = (UniqueConstraint("evidence_id", "version", "kind", name="uq_evidence_version"), Index("ix_evidence_versions_evidence_kind", "evidence_id", "kind"),)
     evidence_id: Mapped[str] = mapped_column(ForeignKey("evidences.id", ondelete="CASCADE"), index=True)
     version: Mapped[int] = mapped_column(Integer)
     storage_key: Mapped[str] = mapped_column(String(500), unique=True)
@@ -299,6 +300,7 @@ class ReviewRequest(Identified, Created, Base):
 
 class Notification(Identified, Created, Base):
     __tablename__ = "notifications"
+    __table_args__ = (Index("ix_notifications_user_read", "user_id", "read_at"),)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(60))
     title: Mapped[str] = mapped_column(String(200))
@@ -322,6 +324,7 @@ class Export(Identified, Updated, Base):
 
 class AIJob(Identified, Updated, Base):
     __tablename__ = "ai_jobs"
+    __table_args__ = (Index("ix_ai_jobs_owner_created", "owner_id", "created_at"),)
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     team_id: Mapped[str | None] = mapped_column(ForeignKey("teams.id", ondelete="RESTRICT"))
     writeup_id: Mapped[str | None] = mapped_column(ForeignKey("writeups.id", ondelete="RESTRICT"), index=True)
@@ -351,6 +354,7 @@ class Publication(Identified, Created, Base):
 
 class AuditLog(Identified, Created, Base):
     __tablename__ = "audit_logs"
+    __table_args__ = (Index("ix_audit_logs_actor_created", "actor_id", "created_at"),)
     actor_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     action: Mapped[str] = mapped_column(String(100), index=True)
     entity_type: Mapped[str] = mapped_column(String(80))

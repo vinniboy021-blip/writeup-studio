@@ -3,9 +3,10 @@
 
 import base64
 import json
+from datetime import datetime
 
 from fastapi import HTTPException
-from sqlalchemy import and_, func, literal, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
 
 
 def paginated(db, statement, page=1, page_size=25):
@@ -19,11 +20,14 @@ def encode_cursor(created_at, row_id: str) -> str:
     return base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=")
 
 
-def decode_cursor(cursor: str) -> tuple[str, str]:
+def decode_cursor(cursor: str) -> tuple[datetime, str]:
     try:
         padded = cursor + "=" * (-len(cursor) % 4)
         payload = json.loads(base64.urlsafe_b64decode(padded))
-        return payload["t"], payload["id"]
+        moment = datetime.fromisoformat(payload["t"])
+        if moment.tzinfo is None or not isinstance(payload["id"], str):
+            raise ValueError("cursor inválido")
+        return moment, payload["id"]
     except Exception as exc:
         raise HTTPException(422, "Cursor de paginação inválido") from exc
 
@@ -39,8 +43,8 @@ def paginated_cursor(db, statement, model, page_size=25, cursor: str | None = No
         t, row_id = decode_cursor(cursor)
         stmt = stmt.where(
             or_(
-                model.created_at < literal(t),
-                and_(model.created_at == literal(t), model.id < row_id),
+                model.created_at < t,
+                and_(model.created_at == t, model.id < row_id),
             )
         )
     rows = db.scalars(stmt.limit(page_size + 1)).all()

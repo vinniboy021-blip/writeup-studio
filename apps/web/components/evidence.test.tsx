@@ -37,7 +37,7 @@ describe('evidências autenticadas',()=>{
   expect(JSON.parse(String(options?.body))).toMatchObject({expected_version:3,name:'captura-validada.png'});expect(JSON.parse(String(options?.body))).not.toHaveProperty('file');
  });
  it('mantém edição local aberta quando o servidor retorna conflito 409',async()=>{
-  const originalFetch=fetchMock.getMockImplementation()!;fetchMock.mockImplementation(async(input,options)=>options?.method==='PATCH'?response({detail:{code:'version_conflict',current_version:4}},409):originalFetch(input,options));
+  const originalFetch=fetchMock.getMockImplementation()! as (input:any,options?:any)=>Promise<unknown>;fetchMock.mockImplementation(async(input,options)=>options?.method==='PATCH'?response({detail:{code:'version_conflict',current_version:4}},409):originalFetch(input,options));
   const user=userEvent.setup();mount('evidence-1');await screen.findByRole('heading',{name:'console.png'});await user.click(screen.getByRole('button',{name:'Editar metadados'}));await user.clear(screen.getByLabelText('Nome'));await user.type(screen.getByLabelText('Nome'),'minha-anotacao.png');await user.click(screen.getByRole('button',{name:'Salvar versão 4'}));
   await screen.findByText('Houve alteração concorrente. Seus valores foram preservados.');expect(screen.getByLabelText('Nome')).toHaveValue('minha-anotacao.png');expect(screen.getByRole('button',{name:'Salvar versão 4'})).toBeDisabled();expect(screen.getByRole('button',{name:'Manter meus dados e revisar'})).toBeInTheDocument();
  });

@@ -166,8 +166,9 @@ def backup(output: Path, retention_days: int = 30) -> Path:
         if previous == destination or previous.is_symlink() or not previous.is_dir():
             continue
         try:
-            prior = verify(previous)
-            if datetime.fromisoformat(prior["created_at"]) < cutoff:
+            # Só o manifesto é lido: reverificar todos os objetos de cada backup retido a cada execução é caro.
+            prior = json.loads(safe_file(previous, "manifest.json").read_text(encoding="utf-8"))
+            if prior.get("schema_version") == 1 and datetime.fromisoformat(prior["created_at"]) < cutoff:
                 shutil.rmtree(previous)
         except (OSError, ValueError, KeyError, json.JSONDecodeError):
             continue

@@ -179,6 +179,24 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Revoke All Sessions",
+        "description": "Revoke every session except the current one (panic button).",
+        "operationId": "revoke_all_sessions_api_v1_auth_sessions_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/auth/sessions/{session_id}": {
@@ -238,6 +256,140 @@
           },
           "required": true
         },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/admin/invites": {
+      "post": {
+        "tags": [
+          "Autenticação",
+          "Admin"
+        ],
+        "summary": "Create Invite",
+        "operationId": "create_invite_api_v1_auth_admin_invites_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Autenticação",
+          "Admin"
+        ],
+        "summary": "List Invites",
+        "operationId": "list_invites_api_v1_auth_admin_invites_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/admin/invites/{invite_id}": {
+      "delete": {
+        "tags": [
+          "Autenticação",
+          "Admin"
+        ],
+        "summary": "Revoke Invite",
+        "operationId": "revoke_invite_api_v1_auth_admin_invites__invite_id__delete",
+        "parameters": [
+          {
+            "name": "invite_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Invite Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1134,6 +1286,47 @@
         },
         "responses": {
           "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/teams/invites/preview": {
+      "get": {
+        "tags": [
+          "Workspace"
+        ],
+        "summary": "Preview Invite",
+        "operationId": "preview_invite_api_v1_teams_invites_preview_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -2389,6 +2582,23 @@
               ],
               "title": "Action"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -3344,6 +3554,15 @@
               "type": "string",
               "title": "Evidence Id"
             }
+          },
+          {
+            "name": "expected_version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Expected Version"
+            }
           }
         ],
         "responses": {
@@ -4066,6 +4285,23 @@
               "type": "string",
               "default": "newest",
               "title": "Sort"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           }
         ],
@@ -5094,7 +5330,7 @@
           },
           "origin": {
             "type": "string",
-            "maxLength": 1000,
+            "maxLength": 500,
             "title": "Origin",
             "default": ""
           },
@@ -5903,12 +6139,18 @@
             "minimum": 0.0,
             "title": "Position",
             "default": 0
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Expected Version"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "evidence_id"
+          "evidence_id",
+          "expected_version"
         ],
         "title": "EvidenceLink"
       },
@@ -5948,7 +6190,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 500
               },
               {
                 "type": "null"
@@ -6092,6 +6334,31 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "InviteCreate": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "expires_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Expires Hours",
+            "default": 48
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "InviteCreate"
       },
       "InviteInput": {
         "properties": {
@@ -6290,6 +6557,18 @@
             "maxLength": 160,
             "minLength": 1,
             "title": "Name"
+          },
+          "invite_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Token"
           }
         },
         "additionalProperties": false,

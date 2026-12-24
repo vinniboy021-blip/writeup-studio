@@ -103,6 +103,8 @@ class Settings(BaseSettings):
                 raise ValueError("QUEUE_ENABLED=true é obrigatório em produção")
             if self.metrics_enabled and len(self.metrics_token) < 16:
                 raise ValueError("METRICS_TOKEN com pelo menos 16 caracteres é obrigatório em produção quando métricas estão habilitadas")
+        if self.webhook_url and self.environment in {"production", "staging"} and len(self.webhook_secret) < 16:
+            raise ValueError("WEBHOOK_SECRET com pelo menos 16 caracteres é obrigatório quando WEBHOOK_URL está definido")
         if self.queue_enabled or self.rate_limit_backend == "redis":
             if not self.redis_url.startswith(("redis://", "rediss://")):
                 raise ValueError("REDIS_URL inválida")
@@ -110,7 +112,7 @@ class Settings(BaseSettings):
             raise ValueError("KALI_MCP_URL obrigatório quando Kali está habilitado")
         if self.storage_backend == "s3" and not self.s3_bucket:
             raise ValueError("S3_BUCKET obrigatório")
-        for value in (self.ollama_url, self.kali_mcp_url, self.s3_endpoint_url, self.ai_external_url):
+        for value in (self.ollama_url, self.kali_mcp_url, self.s3_endpoint_url, self.ai_external_url, self.webhook_url):
             if value:
                 parsed = urlsplit(value)
                 if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.username or parsed.password:

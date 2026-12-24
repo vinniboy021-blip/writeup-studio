@@ -28,3 +28,6 @@ export function mergeSections(local:Document,remote:Document,choices:Record<stri
  for(const id of ids){const choice=choices[id];if(!choice)throw new Error('Revise todas as seções antes de mesclar.');if(choice==='remove')continue;const section=(choice==='local'?local:remote).sections.find(s=>s.id===id);if(section)sections.push(structuredClone(section));}
  const doc:Document={schema_version:1,sections};if(!validateDocument(doc))throw new Error('Documento combinado inválido.');return doc;
 }
+export function clearLocalDrafts(){
+ try{for(const store of [localStorage,sessionStorage])for(const key of Object.keys(store))if(key.startsWith('ctf-studio:draft:')||key.startsWith('ctf-annotation-draft:'))store.removeItem(key);}catch{/* storage indisponível */}
+}

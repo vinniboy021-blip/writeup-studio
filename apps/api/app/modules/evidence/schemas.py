@@ -89,7 +89,7 @@ class EvidencePatch(BaseModel):
     expected_version: int = Field(ge=1)
     name: str | None = Field(default=None, min_length=1, max_length=240)
     description: str | None = Field(default=None, max_length=10000)
-    origin: str | None = Field(default=None, max_length=1000)
+    origin: str | None = Field(default=None, max_length=500)
     captured_at: datetime | None = None
     tags: list[str] | None = Field(default=None, max_length=30)
     metadata: dict | None = None

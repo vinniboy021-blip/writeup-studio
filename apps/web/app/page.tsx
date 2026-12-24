@@ -4,6 +4,7 @@ import {useCallback,useEffect,useState} from 'react';
 import {QueryClient,QueryClientProvider,useQueryClient} from '@tanstack/react-query';
 import {LayoutDashboard,Trophy,Flag,FilePenLine,Images,History,Files,Library,Users,Bot,Search,Settings,Shield,Terminal,Bell,Menu,Sun,Moon,LogOut,X} from 'lucide-react';
 import {api,ApiError,mutate,setCsrf,type Row,type User} from '../lib/api';
+import {clearLocalDrafts} from '../lib/editor-document';
 import {Auth} from '../components/auth';
 import {Dashboard,Resources} from '../components/resources';
 import {WriteupStudio} from '../components/editor';
@@ -25,9 +26,9 @@ function Workspace(){const [user,setUser]=useState<User|null>(null),[checking,se
  useEffect(()=>{function shortcuts(e:KeyboardEvent){if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();open('search');}if(e.key==='Escape')setMenu(false);}window.addEventListener('keydown',shortcuts);return()=>window.removeEventListener('keydown',shortcuts);},[open]);
  useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),5000);return()=>clearTimeout(timer);},[notice]);
  const toggleTheme=()=>{const next=theme==='dark'?'light':'dark';setTheme(next);document.documentElement.dataset.theme=next;localStorage.setItem('ctf-theme',next);};
- async function logout(){try{await mutate('/auth/logout','POST');setCsrf('');setUser(null);client.clear();setNotice('Sessão encerrada');}catch(e){setError(e);}}
+ async function logout(){try{await mutate('/auth/logout','POST');clearLocalDrafts();setCsrf('');setUser(null);client.clear();setNotice('Sessão encerrada');}catch(e){setError(e);}}
  if(checking)return <main className="centered"><Loading/></main>;
- if(publication)return <main className="public-document"><article className="panel paper"><p className="eyebrow">PUBLICAÇÃO · VERSÃO {publication.version}</p><h1>{publication.title}</h1><p className="muted">Snapshot revisado, separado do documento original.</p>{publication.document.sections.map((section:Row)=><section key={section.id} id={section.id}><h2>{section.title}</h2><Markdown value={section.markdown}/></section>)}</article></main>;
+ if(publication)return <main className="public-document"><article className="panel paper"><p className="eyebrow">PUBLICAÇÃO · VERSÃO {publication.version}</p><h1>{publication.title}</h1><p className="muted">Snapshot revisado, separado do documento original.</p>{publication.document.sections.map((section:Row)=><section key={section.id} id={section.id}><h2>{section.title}</h2><Markdown value={section.markdown} publicationId={publication.id}/></section>)}</article></main>;
  if(new URLSearchParams(typeof window==='undefined'?'':window.location.search).has('publication'))return <main className="centered"><ErrorBox error={error}/></main>;
  if(!user)return <><ErrorBox error={error}/><Auth onSession={next=>{setUser(next);setError(undefined);open('dashboard');}}/></>;
  const label=pages.find(([key])=>key===page)?.[1]||'Workspace';

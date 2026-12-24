@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: MIT
 import hashlib
-import json
 import logging
 import uuid
 
-from sqlalchemy import select, update
+from sqlalchemy import update
 
 from app.config import settings
 from app.db import SessionLocal, utcnow

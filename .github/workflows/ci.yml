@@ -41,7 +41,7 @@ jobs:
         working-directory: apps/api
         run: |
           python -m compileall app
-          ruff check app --ignore E702,F401
+          ruff check app --ignore E702
       - name: Typecheck all API modules
         working-directory: apps/api
         run: pyright app/
@@ -54,6 +54,12 @@ jobs:
           ENVIRONMENT: test
           DATABASE_URL: postgresql+psycopg://postgres:postgres@127.0.0.1:5432/ctf_test
         run: alembic upgrade head
+      - name: Check models match migrations
+        working-directory: apps/api
+        env:
+          ENVIRONMENT: test
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@127.0.0.1:5432/ctf_test
+        run: alembic check
       - name: Test API
         working-directory: apps/api
         env:

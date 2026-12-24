@@ -1,5 +1,18 @@
 # Changelog
 
+## Não lançado — 2026-12-24
+
+### Correções (revisão geral)
+- Frontend: `vitest 5` (config e tipos), `npm audit` zerado (`next` 15.5.29, overrides de `postcss`/`katex`, `jsdom` 31); CSP do Nginx passou a permitir os scripts inline do Next (UI ficava em branco); rascunhos locais são apagados no logout; imagens de publicações públicas voltam a renderizar
+- Paginação por cursor corrigida (comparava `created_at` com string e repetia a primeira página); `cursor` com `sort` diferente de `newest` retorna 422
+- Registro: removido hash Argon2 extra que tornava o e-mail duplicado ~2x mais lento (oracle de timing)
+- Upload com tag inválida retorna 422 (antes 500); `origin` limitado a 500 caracteres, igual à coluna
+- Export HTML volta a embutir imagens (`bleach` removia `data:`); nome/origem de evidência sanitizados no Markdown
+- Bridge Kali: `artifact_json_summary` aceita JSON com mais de 50 objetos
+- Webhook `review.decided` só é enviado após o commit; `WEBHOOK_URL` validada e `WEBHOOK_SECRET` obrigatório em produção
+- `setup.py` gera `REGISTRATION_ENABLED=false`; `make backup` corrigido; uvicorn confia em `X-Forwarded-For` do Nginx (rate limit por IP real)
+- `scripts/rotate_secret_key.py` movido para `scripts/` (entra na imagem) e simplificado; retenção de backup lê só o manifesto; Pyright e Ruff (`F401`) sem erros no CI
+
 ## Não lançado — 2026-12-14
 
 ### Novas funcionalidades
@@ -9,7 +22,7 @@
 - Webhooks de saída em decisões de revisão: POST assíncrono (daemon thread) com evento `review.decided` quando `WEBHOOK_URL` configurado; assinatura HMAC-SHA256 no header `X-CTF-Signature` quando `WEBHOOK_SECRET` configurado
 
 ### Infraestrutura
-- `scripts/rotate_secret_key.py` — rotação de `SECRET_KEY`: revoga todas as sessões ativas e expira convites pendentes; uso: `OLD_SECRET_KEY=<old> NEW_SECRET_KEY=<new> DATABASE_URL=<url> python scripts/rotate_secret_key.py`
+- `scripts/rotate_secret_key.py` — rotação de `SECRET_KEY`: revoga todas as sessões ativas e expira convites pendentes; uso: `DATABASE_URL=<url> python scripts/rotate_secret_key.py`
 - `GET /ready` agora verifica `alembic_version == "0006"`; retorna 503 com mensagem clara se a migração estiver desatualizada
 
 ## Não lançado — 2026-11-22

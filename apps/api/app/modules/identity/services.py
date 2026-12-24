@@ -1,4 +1,5 @@
 import secrets
+import uuid
 from datetime import timedelta
 
 from fastapi import HTTPException, Request, Response
@@ -64,12 +65,13 @@ def _consume_invite(db: Session, token: str | None) -> UserInvite | None:
 def _fake_response(email: str, name: str, response: Response) -> dict:
     """Return a plausible 201 without disclosing e-mail existence.
 
-    - password_hash.hash() equalises CPU cost (prevents timing oracle).
+    - The Argon2 hash computed for the real User object before the flush already
+      equalises CPU cost, so no extra hash is done here (it would double the
+      latency and become a timing oracle in the opposite direction).
     - Set-Cookie header is emitted with a random discardable token so the
       response shape is indistinguishable from a real registration (prevents
       Set-Cookie side-channel enumeration).
     """
-    password_hash.hash(secrets.token_urlsafe(32))  # constant-time equaliser
     response.set_cookie(
         "ctf_session",
         secrets.token_urlsafe(48),
@@ -79,7 +81,7 @@ def _fake_response(email: str, name: str, response: Response) -> dict:
         max_age=1,  # expires immediately; never stored server-side
         path="/",
     )
-    return {"user": {"id": __import__("uuid").uuid4().hex, "email": email, "name": name, "is_admin": False},
+    return {"user": {"id": str(uuid.uuid4()), "email": email, "name": name, "is_admin": False},
             "csrf_token": secrets.token_urlsafe(32)}
 
 
@@ -113,6 +115,6 @@ def login(db: Session, data, request: Request, response: Response):
     valid = verify_password(data.password, user.password_hash if user else None)
     success = bool(valid and user and user.is_active)
     account_lockout_record(email, success)
-    if not success:
+    if not success or user is None:
         raise HTTPException(401, "Credenciais inválidas")
     return session_response(db, user, response, request)

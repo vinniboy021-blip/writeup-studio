@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -110,9 +111,11 @@ async def run(data: Run, db: DB, actor: Writer):
             raise HTTPException(413, "Evidência excede o limite da integração")
         if data.arguments:
             raise HTTPException(422, "A origem e os parâmetros do artefato são definidos pelo servidor")
-        blob = read_object(source.storage_key, settings.kali_max_artifact_bytes)
+        rate_limit("kali:" + actor.id, settings.kali_max_jobs_per_minute, 60)
+        blob = await run_in_threadpool(read_object, source.storage_key, settings.kali_max_artifact_bytes)
         arguments = {"artifact_base64": base64.b64encode(blob).decode(), "name": source.name}
-    rate_limit("kali:" + actor.id, settings.kali_max_jobs_per_minute, 60)
+    if source is None:
+        rate_limit("kali:" + actor.id, settings.kali_max_jobs_per_minute, 60)
     started = datetime.now(timezone.utc)
     try:
         async with make_client() as client:
@@ -148,7 +151,8 @@ async def run(data: Run, db: DB, actor: Writer):
     artifact = json.dumps({"result": result, "provenance": provenance}, ensure_ascii=False).encode()
     if len(artifact) > min(settings.max_upload_bytes, settings.kali_max_output_bytes):
         raise HTTPException(413, "Resultado excede o limite de evidência")
-    row = create_evidence(
+    row = await run_in_threadpool(
+        create_evidence,
         db,
         actor,
         io.BytesIO(artifact),

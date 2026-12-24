@@ -898,14 +898,6 @@ def decide_review(db, actor, review_id, payload):
     review.comment = payload.comment
     review.decided_at = now()
     notify(db, item.owner_id, "review_decision", "Decisão de revisão recebida", item.id, payload.comment)
-    from app.webhook import emit as webhook_emit
-    webhook_emit("review.decided", {
-        "review_id": review.id,
-        "writeup_id": item.id,
-        "decision": payload.decision,
-        "reviewer_id": actor.id,
-        "version": review.version,
-    })
     audit(
         db,
         actor,
@@ -915,6 +907,14 @@ def decide_review(db, actor, review_id, payload):
         {"review_id": review.id, "decision": payload.decision, "version": review.version},
     )
     db.commit()
+    from app.webhook import emit as webhook_emit
+    webhook_emit("review.decided", {
+        "review_id": review.id,
+        "writeup_id": item.id,
+        "decision": payload.decision,
+        "reviewer_id": actor.id,
+        "version": review.version,
+    })
     return fields(review)
 
 
@@ -923,6 +923,10 @@ def dashboard(db, actor):
     _rc = None
     _key = None
     try:
+        from app.config import settings as _settings
+
+        if _settings.rate_limit_backend != "redis" and not _settings.queue_enabled:
+            raise RuntimeError("cache desabilitado sem Redis")
         _rc = _get_redis()
         _key = f"dashboard:{actor.id}"
         _cached = _rc.get(_key)

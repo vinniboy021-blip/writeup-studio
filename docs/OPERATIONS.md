@@ -18,18 +18,20 @@ Use TLS válido, PostgreSQL/Redis/MinIO privados, secrets fora do Git, rotação
 
 ## Rotação de credenciais
 
-As configurações (`SECRET_KEY`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `KALI_MCP_TOKEN`) são lidas do ambiente na inicialização e mantidas em memória durante o ciclo de vida do processo. O cliente S3 é instanciado por conjunto de credenciais via cache interno.
+As configurações (`SECRET_KEY`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `KALI_MCP_TOKEN`) são lidas do ambiente na inicialização e mantidas em memória durante o ciclo de vida do processo.
 
 **Após rotacionar qualquer credencial, reinicie todos os contêineres API** para que os novos valores sejam carregados. Um rolling restart é suficiente; o Redis preserva sessões entre restarts.
 
 Procedimento de rotação de `SECRET_KEY`:
 1. Gere novo valor: `python -c "import secrets; print(secrets.token_urlsafe(48))"`
 2. Atualize a secret no seu gerenciador de segredos
-3. Execute o script de rotação: `OLD_SECRET_KEY=<old> NEW_SECRET_KEY=<new> DATABASE_URL=<url> python scripts/rotate_secret_key.py` — o script revoga todas as sessões ativas e expira convites pendentes (tokens são HMAC; não é possível re-derivá-los com a nova chave)
+3. Execute o script de rotação: `DATABASE_URL=<url> python scripts/rotate_secret_key.py` (PostgreSQL) — o script revoga todas as sessões ativas e expira convites pendentes (tokens são HMAC; não é possível re-derivá-los com a nova chave)
 4. Reinicie os contêineres API para que o novo valor seja carregado
 
 ## Rate limit por IP
 
-O rate limit de autenticação (`login_rate_limit * 10` por janela) usa o IP do peer TCP direto (`request.client.host`). Em topologias com Nginx na mesma rede Docker Compose, todos os clientes compartilham o IP do Nginx como peer — a proteção por IP torna-se global. O rate limit por **conta de e-mail** (`login_rate_limit`) é o controle primário e funciona corretamente em qualquer topologia.
+O rate limit de autenticação (`login_rate_limit * 10` por janela) usa `request.client.host`. No Compose o uvicorn roda com `--proxy-headers --forwarded-allow-ips "*"` (a porta da API não é publicada, só o Nginx a alcança) e o Nginx define `X-Forwarded-For $remote_addr`, então o IP considerado é o do cliente real. Se expuser a API diretamente sem proxy confiável, remova `--forwarded-allow-ips "*"`, senão o cabeçalho pode ser forjado. O limite por **conta de e-mail** (`login_rate_limit`) é o controle primário em qualquer topologia.
 
-Se proteção por IP real for necessária, configure `trusted_proxy = <IP-do-Nginx>` e implemente leitura controlada do header `X-Real-IP` via `set_real_ip_from` no Nginx.
+## Content-Security-Policy
+
+O Nginx envia CSP com `script-src 'self' 'unsafe-inline'`: o Next.js (App Router) injeta scripts inline de hidratação e um CSP sem isso deixa a interface em branco. Para remover `'unsafe-inline'` é preciso CSP com nonce via middleware do Next (páginas dinâmicas).

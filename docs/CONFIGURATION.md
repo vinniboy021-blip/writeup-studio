@@ -13,7 +13,7 @@ A aplicação lê variáveis do ambiente ou de um arquivo `.env`. Em produção 
 | `COOKIE_SECURE` | `false` | `true` obrigatório em produção |
 | `RATE_LIMIT_BACKEND` | `memory` | `redis` obrigatório em produção |
 | `REDIS_URL` | redis://redis:6379/0 | Obrigatório quando Redis for backend |
-| `REGISTRATION_ENABLED` | `true` | Desabilite após criar contas iniciais |
+| `REGISTRATION_ENABLED` | `false` | Cadastro público; padrão exige convite de admin (crie o primeiro admin com `python -m app.cli create-admin`) |
 | `SESSION_TTL_HOURS` | `24` | 1–720 horas |
 | `SESSION_INACTIVITY_HOURS` | `0` | 0–720 h; revoga sessão após inatividade. `0` = desabilitado |
 

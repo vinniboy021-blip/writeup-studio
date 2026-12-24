@@ -10,3 +10,10 @@ describe('documento canônico e recuperação',()=>{
  it('exige decisões para diferenças e preserva remoções explícitas',()=>{expect(()=>mergeSections(local,remote,{first:'local'})).toThrow('Revise todas');expect(mergeSections(local,remote,{first:'remote','local-only':'remove','remote-only':'remote'})).toEqual({schema_version:1,sections:remote.sections});expect(local.sections).toHaveLength(2);});
  it('separa snapshots do rascunho editável',()=>{const row={title:'Título',document:local,status:'approved',visibility:'private'};const draft=asDraft(row);draft.document.sections[0].markdown='nova alteração';expect(row.document.sections[0].markdown).toBe('observação registrada');expect(draft.status).toBe('draft');});
 });
+import {clearLocalDrafts} from '../lib/editor-document';
+import {it as it2,expect as expect2} from 'vitest';
+it2('clearLocalDrafts remove somente rascunhos do studio',()=>{
+ localStorage.setItem('ctf-studio:draft:1','x');sessionStorage.setItem('ctf-annotation-draft:2','y');localStorage.setItem('ctf-theme','dark');
+ clearLocalDrafts();
+ expect2(localStorage.getItem('ctf-studio:draft:1')).toBeNull();expect2(sessionStorage.getItem('ctf-annotation-draft:2')).toBeNull();expect2(localStorage.getItem('ctf-theme')).toBe('dark');
+});

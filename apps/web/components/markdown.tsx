@@ -22,14 +22,15 @@ markdown.renderer.rules.fence=(tokens,index,options,env,self)=>{
   return defaultFence(tokens,index,options,env,self);
 };
 
-export function Markdown({value}:{value:string}){
+export function Markdown({value,publicationId}:{value:string;publicationId?:string}){
   const ref=useRef<HTMLDivElement>(null);
   const [html,setHtml]=useState('');
 
   useEffect(()=>{
     // No ADD_ATTR needed: data-mid contains only a random ID, not user content.
-    setHtml(DOMPurify.sanitize(markdown.render(value),{ADD_ATTR:['data-mid']}));
-  },[value]);
+    const source=publicationId?value.replace(/\]\(evidence:([A-Fa-f0-9-]{36})\)/g,(_m,id)=>'](/api/v1/public/writeups/'+encodeURIComponent(publicationId)+'/evidences/'+id+')'):value;
+    setHtml(DOMPurify.sanitize(markdown.render(source),{ADD_ATTR:['data-mid']}));
+  },[value,publicationId]);
 
   useEffect(()=>{
     let alive=true;
