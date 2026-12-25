@@ -8,6 +8,15 @@ on:
   pull_request:
 
 jobs:
+  license:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar cabeçalho SPDX MIT
+        run: |
+          missing=$(git ls-files '*.py' '*.ts' '*.tsx' '*.mjs' '*.sh' | grep -vE 'package-lock|next-env.d.ts' | xargs grep -L 'SPDX-License-Identifier: MIT' || true)
+          if [ -n "$missing" ]; then echo "Sem cabeçalho SPDX MIT:"; echo "$missing"; exit 1; fi
+
   api:
     runs-on: ubuntu-latest
     services:

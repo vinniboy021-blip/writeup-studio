@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 "use client";
 import {useState,type FormEvent} from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';

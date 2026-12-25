@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 def test_canonical_document():
     document={"schema_version":1,"sections":[{"id":"s1","title":"Objetivo","markdown":"observação"}]}
     assert document["schema_version"]==1

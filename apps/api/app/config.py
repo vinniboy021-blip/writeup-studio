@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Validated runtime settings. No infrastructure is created on import."""
 
 from pathlib import Path

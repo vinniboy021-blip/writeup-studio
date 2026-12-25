@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
 set -eu
 : "${MINIO_ROOT_USER:?}"
 : "${MINIO_ROOT_PASSWORD:?}"

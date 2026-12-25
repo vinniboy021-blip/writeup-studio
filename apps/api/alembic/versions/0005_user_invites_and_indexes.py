@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """User invites table and missing performance indexes."""
 
 from alembic import op

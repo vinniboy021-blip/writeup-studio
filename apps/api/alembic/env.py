@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 from app.config import settings
 from app.db import Base, make_engine
 from app import models as models  # register mappings without importing HTTP application

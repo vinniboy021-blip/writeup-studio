@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 

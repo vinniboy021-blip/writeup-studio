@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Canonical persisted document and safe API schemas."""
 
 import json

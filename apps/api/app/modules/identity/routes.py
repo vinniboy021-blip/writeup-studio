@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 import secrets
 from datetime import timedelta
 from typing import Annotated

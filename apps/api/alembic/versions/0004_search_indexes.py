@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """PostgreSQL full text and tag indices; SQLite remains a local test fallback."""
 
 from alembic import op

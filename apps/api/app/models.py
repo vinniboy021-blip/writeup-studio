@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Shared relational model for the modular monolith."""
 
 from __future__ import annotations

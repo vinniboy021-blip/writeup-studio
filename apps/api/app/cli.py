@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Explicit local administration, without credentials in command arguments."""
 
 import argparse

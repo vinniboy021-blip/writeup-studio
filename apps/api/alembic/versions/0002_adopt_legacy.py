@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Adopt pre-migration databases without dropping user documents or evidence metadata."""
 
 from datetime import datetime, timezone

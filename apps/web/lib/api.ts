@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 export type Row = Record<string, any>;
 export type Page<T = Row> = {items:T[];total:number;page:number;page_size:number};
 export type Section = {id:string;title:string;markdown:string};

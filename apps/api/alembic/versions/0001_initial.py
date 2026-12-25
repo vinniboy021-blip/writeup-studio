@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Initial relational schema. Supports adoption of legacy create_all databases."""
 
 from alembic import op

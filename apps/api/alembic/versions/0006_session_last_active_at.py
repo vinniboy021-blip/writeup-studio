@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Add last_active_at to sessions for inactivity timeout."""
 
 from alembic import op

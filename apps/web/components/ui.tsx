@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 "use client";
 import {useEffect,useRef,type ReactNode} from 'react';
 import {useQuery} from '@tanstack/react-query';

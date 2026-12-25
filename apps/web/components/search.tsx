@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 "use client";
 import {useState,type FormEvent} from 'react';
 import {date,items,query,type Row} from '../lib/api';

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Session authentication, CSRF, scoped RBAC and auditable actions."""
 
 from __future__ import annotations

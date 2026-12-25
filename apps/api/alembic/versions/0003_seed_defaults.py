@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Seed versioned templates, initial categories and RBAC catalogs."""
 
 from datetime import datetime, timezone

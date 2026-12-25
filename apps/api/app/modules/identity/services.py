@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 import secrets
 import uuid
 from datetime import timedelta

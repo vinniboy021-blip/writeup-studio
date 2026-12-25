@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 import {ApiError} from './api';
 export type SaveState = 'saved'|'pending'|'saving'|'error'|'conflict';
 /** One request at a time; captures drafts and advances CAS only after acknowledgement. */

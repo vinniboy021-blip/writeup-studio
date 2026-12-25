@@ -2,5 +2,5 @@
   "license": "MIT",
   "copyright": "Writeup Studio contributors",
   "spdx": "MIT",
-  "paths": ["apps", "packages", "workers", "scripts"]
+  "paths": ["apps", "workers", "scripts", "tests", "infra"]
 }

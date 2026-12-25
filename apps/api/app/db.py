@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """SQLAlchemy infrastructure; schema changes are exclusively Alembic migrations."""
 
 from datetime import datetime, timezone

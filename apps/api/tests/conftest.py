@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Real migrated isolated database fixtures; never use create_all."""
 
 import os
