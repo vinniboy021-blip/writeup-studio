@@ -15,6 +15,12 @@ from app.models import Base
 API_DIR = Path(__file__).resolve().parents[1]
 
 
+def _expected_head():
+    from app.main import _EXPECTED_MIGRATION
+    assert _EXPECTED_MIGRATION, "alembic.ini não encontrado"
+    return _EXPECTED_MIGRATION
+
+
 def migration_config(url):
     config = Config(str(API_DIR / "alembic.ini"))
     config.set_main_option("script_location", str(API_DIR / "alembic"))
@@ -30,7 +36,7 @@ def test_sqlite_real_migrations_upgrade_downgrade_and_constraints(tmp_path):
     assert set(Base.metadata.tables).issubset(inspect(engine).get_table_names())
     assert inspect(engine).get_unique_constraints("writeup_revisions")
     with engine.connect() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0006"
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == _expected_head()
         assert db.exec_driver_sql("PRAGMA foreign_key_check").fetchall() == []
     engine.dispose()
     command.downgrade(config, "base")

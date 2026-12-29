@@ -167,7 +167,23 @@ def health():
     return {"status": "ok"}
 
 
-_EXPECTED_MIGRATION = "0006"
+def _expected_migration() -> str | None:
+    """Head real das migrations (sem número fixo); None se o diretório alembic não estiver disponível."""
+    from pathlib import Path
+
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    for base in (Path.cwd(), Path(__file__).resolve().parents[1]):
+        ini = base / "alembic.ini"
+        if ini.is_file() and (base / "alembic").is_dir():
+            config = Config(str(ini))
+            config.set_main_option("script_location", str(base / "alembic"))
+            return ScriptDirectory.from_config(config).get_current_head()
+    return None
+
+
+_EXPECTED_MIGRATION = _expected_migration()
 
 
 @api.get("/ready", tags=["Operação"])
@@ -179,7 +195,7 @@ def readiness(db: DB):
             raise HTTPException(503, "Migrations pendentes")
         try:
             head = db.scalar(text("SELECT version_num FROM alembic_version LIMIT 1"))
-            if head != _EXPECTED_MIGRATION:
+            if _EXPECTED_MIGRATION and head != _EXPECTED_MIGRATION:
                 raise HTTPException(503, f"Migration desatualizada: esperado {_EXPECTED_MIGRATION}, atual {head}")
         except HTTPException:
             raise

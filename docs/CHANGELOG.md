@@ -23,7 +23,7 @@
 
 ### Infraestrutura
 - `scripts/rotate_secret_key.py` — rotação de `SECRET_KEY`: revoga todas as sessões ativas e expira convites pendentes; uso: `DATABASE_URL=<url> python scripts/rotate_secret_key.py`
-- `GET /ready` agora verifica `alembic_version == "0006"`; retorna 503 com mensagem clara se a migração estiver desatualizada
+- `GET /ready` agora verifica `o head real das migrations (derivado de `alembic/`, sem número fixo)`; retorna 503 com mensagem clara se a migração estiver desatualizada
 
 ## Não lançado — 2026-11-22
 
