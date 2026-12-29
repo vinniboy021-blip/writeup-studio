@@ -75,3 +75,7 @@ REGISTRATION_ENABLED=true
 ```
 
 Consulte [CONFIGURATION.md](CONFIGURATION.md) para todas as variáveis.
+
+## Versões de runtime
+
+O CI e as imagens Docker usam **Python 3.12** (`.python-version`) e **Node 22** (`.nvmrc`, `engines` em `apps/web/package.json`). Rodar testes em outra versão (por exemplo Python 3.14 ou Node 24) pode passar localmente e falhar no CI; use `pyenv`/`nvm` para igualar.

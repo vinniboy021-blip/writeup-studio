@@ -11,6 +11,7 @@ const schema=z.object({
   email:z.email('Informe um email válido'),
   password:z.string().min(12,'Use pelo menos 12 caracteres').max(128),
   name:z.string().max(120),
+  invite_token:z.string().max(200),
 });
 
 const FEED=[
@@ -44,14 +45,14 @@ export function Auth({onSession}:{onSession:(user:User)=>void}){
 
   const {register:field,handleSubmit,formState:{errors,isSubmitting}}=useForm<z.infer<typeof schema>>({
     resolver:zodResolver(schema),
-    defaultValues:{email:'',password:'',name:''},
+    defaultValues:{email:'',password:'',name:'',invite_token:''},
   });
 
   const submit=handleSubmit(async values=>{
     setError(undefined);
     try{
       const data=await mutate('/auth/'+(register?'register':'login'),'POST',
-        register?values:{email:values.email,password:values.password});
+        register?{...values,invite_token:values.invite_token.trim()||undefined}:{email:values.email,password:values.password});
       setCsrf(data.csrf_token);
       onSession(data.user);
     }catch(e){setError(e);}
@@ -104,6 +105,12 @@ export function Auth({onSession}:{onSession:(user:User)=>void}){
           {register&&(
             <Field label="Nome">
               <input autoComplete="name" required placeholder="Seu nome" {...field('name')}/>
+            </Field>
+          )}
+
+          {register&&(
+            <Field label="Código de convite (se houver)">
+              <input autoComplete="off" placeholder="Fornecido por um administrador" {...field('invite_token')}/>
             </Field>
           )}
 

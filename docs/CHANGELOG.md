@@ -1,5 +1,15 @@
 # Changelog
 
+## Não lançado — 2026-12-30
+
+### Interface
+- Registro aceita o código de convite (`invite_token`); Administração ganhou a aba **Convites** (gerar, listar, revogar; o código aparece uma única vez); Configurações tem **Encerrar todas as outras sessões**; Times pré-visualiza o convite antes de aceitar
+
+### Qualidade
+- Testes novos: lockout, inatividade, revogação em massa, convites de usuário e de equipe, troca de senha, webhook (assinatura e falhas) e CLI; cobertura 84% → 86%
+- CI verde de ponta a ponta (`api`, `web`, `license`, `backup`, `e2e`); `pg_dump` 16 no job de backup; E2E atualizado para a UI atual
+- Node 22 / Python 3.12 fixados (`.nvmrc`, `.python-version`, `engines`)
+
 ## Não lançado — 2026-12-24
 
 ### Correções (revisão geral)
