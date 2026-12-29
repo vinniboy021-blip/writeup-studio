@@ -1,0 +1,11 @@
+name: Bug
+description: Algo não funciona como esperado
+labels: [bug]
+body:
+  - type: textarea
+    attributes: {label: O que aconteceu, description: Passos para reproduzir e resultado esperado}
+    validations: {required: true}
+  - type: input
+    attributes: {label: Versão/commit}
+  - type: textarea
+    attributes: {label: Logs (sem segredos), render: text}

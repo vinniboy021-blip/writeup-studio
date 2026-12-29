@@ -5,6 +5,9 @@
 ### Interface
 - Registro aceita o código de convite (`invite_token`); Administração ganhou a aba **Convites** (gerar, listar, revogar; o código aparece uma única vez); Configurações tem **Encerrar todas as outras sessões**; Times pré-visualiza o convite antes de aceitar
 
+### Apresentação
+- README com cabeçalho, badges de CI/licença/versões e índice; modelos de issue e de PR; Dependabot semanal (npm, pip, Actions); descrição e tópicos do repositório
+
 ### Qualidade
 - Testes novos: lockout, inatividade, revogação em massa, convites de usuário e de equipe, troca de senha, webhook (assinatura e falhas) e CLI; cobertura 84% → 86%
 - CI verde de ponta a ponta (`api`, `web`, `license`, `backup`, `e2e`); `pg_dump` 16 no job de backup; E2E atualizado para a UI atual

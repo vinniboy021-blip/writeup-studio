@@ -7,7 +7,7 @@ cd apps/api
 
 # Compilação e linting
 python -m compileall app
-ruff check app tests --ignore E702,F401
+ruff check app --ignore E702
 
 # Typecheck em toda a app/ (zero erros obrigatório)
 pyright app/

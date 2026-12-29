@@ -1,0 +1,7 @@
+name: Proposta
+description: Sugira uma melhoria
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes: {label: Problema e proposta}
+    validations: {required: true}

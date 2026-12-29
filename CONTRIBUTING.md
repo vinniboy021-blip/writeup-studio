@@ -14,7 +14,7 @@
 # Backend
 cd apps/api
 python -m compileall app
-ruff check app tests --ignore E702,F401
+ruff check app --ignore E702
 pyright app/                         # zero erros obrigatório
 pip-audit -r requirements.lock --progress-spinner off
 pytest --cov=app --cov-fail-under=80

@@ -1,6 +1,27 @@
+<div align="center">
+
 # Writeup Studio
 
-Plataforma para organizar competições CTF, preservar evidências e produzir writeups técnicos auditáveis. Código próprio sob licença MIT.
+**Organize competições CTF, preserve evidências e publique writeups técnicos auditáveis.**
+
+[![CI](https://github.com/vinniboy021-blip/writeup-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/vinniboy021-blip/writeup-studio/actions/workflows/ci.yml)
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green.svg)](LICENSE)
+![Python](https://img.shields.io/badge/python-3.12-blue)
+![Node](https://img.shields.io/badge/node-22-339933)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688)
+![Next.js](https://img.shields.io/badge/Next.js-15-black)
+
+[Início rápido](#início-rápido) · [Funcionalidades](#funcionalidades) · [Documentação](docs/INDEX.md) · [Contribuir](CONTRIBUTING.md) · [Segurança](SECURITY.md)
+
+</div>
+
+---
+
+Plataforma self-hosted: autenticação com sessões HttpOnly + CSRF, equipes com RBAC, versões imutáveis de documentos, evidências com SHA-256 e revisão independente antes de publicar. Código próprio sob licença MIT.
+
+## Índice
+
+[Stack](#stack) · [Início rápido](#início-rápido) · [Funcionalidades](#funcionalidades) · [Verificação](#verificação) · [Produção](#produção) · [Documentação](#documentação) · [Contribuir](#contribuir) · [Licença](#licença)
 
 ## Stack
 
@@ -23,6 +44,12 @@ python scripts/setup.py
 docker compose up -d --build
 ```
 
+Crie o primeiro administrador (o cadastro público vem desabilitado):
+
+```bash
+docker compose exec api python -m app.cli create-admin --email voce@example.org --name Administrador
+```
+
 Acesse `http://localhost:8080`. Em desenvolvimento a OpenAPI fica em `/docs` e `/redoc`.
 
 ## Funcionalidades
@@ -32,12 +59,12 @@ Acesse `http://localhost:8080`. Em desenvolvimento a OpenAPI fica em `/docs` e `
 - Evidências com MIME real via `libmagic`, SHA-256, anotações e timeline; paginação por cursor disponível (`sort=newest`)
 - Revisão independente com snapshot por versão aprovada; webhooks de saída opcionais com assinatura HMAC-SHA256
 - Exportação em Markdown, HTML, PDF e JSON
-- Gestão de sessões com revogação individual e em massa (`DELETE /auth/sessions`)
-- Pré-visualização de convites de equipe antes de aceitar (`GET /teams/invites/preview`)
+- Convites de usuário (administração) e de equipe, com pré-visualização antes de aceitar
+- Gestão de sessões com revogação individual e em massa, timeout opcional por inatividade
 - IA opcional com proveniência e revisão humana obrigatória
 - Kali MCP autenticado para coleta tipada de artefatos
 - Backup com dump PostgreSQL + objetos + manifesto SHA-256
-- CI com PostgreSQL/Redis reais, Pyright (zero erros em toda `app/`), pip-audit, npm audit e E2E Playwright
+- CI com PostgreSQL/Redis reais, Pyright, Ruff, `alembic check`, pip-audit, npm audit, backup/restore real e E2E Playwright
 
 ## Verificação
 
@@ -46,7 +73,8 @@ Acesse `http://localhost:8080`. Em desenvolvimento a OpenAPI fica em `/docs` e `
 cd apps/api
 pip install -e '.[dev]'
 python -m compileall app
-ruff check app --ignore E702,F401
+alembic check
+ruff check app --ignore E702
 pyright app/
 pip-audit -r requirements.lock --progress-spinner off
 pytest --cov=app --cov-report=term-missing --cov-fail-under=80
@@ -65,6 +93,10 @@ Siga [docs/INSTALLATION.md](docs/INSTALLATION.md), use `docker-compose.prod.yml`
 ## Documentação
 
 Consulte [docs/INDEX.md](docs/INDEX.md) para o índice completo.
+
+## Contribuir
+
+Leia [CONTRIBUTING.md](CONTRIBUTING.md). Abra *issues* com os modelos do repositório e relate vulnerabilidades em privado conforme [SECURITY.md](SECURITY.md). Use Python 3.12 e Node 22 (`.python-version`, `.nvmrc`).
 
 ## Licença
 
