@@ -14,7 +14,7 @@ beforeEach(()=>{
  vi.stubGlobal('URL',class extends URL{static createObjectURL=vi.fn(()=> 'blob:authenticated-evidence');static revokeObjectURL=vi.fn();});
  fetchMock=vi.fn(async(input:string,options?:RequestInit)=>{
   const url=String(input);
-  if(url.endsWith('/thumbnail')||url.endsWith('/download'))return new Response(new Blob(['image'],{type:'image/png'}));
+  if(url.endsWith('/thumbnail')||url.endsWith('/download'))return new Response(new Uint8Array([105,109,97,103,101]),{headers:{'Content-Type':'image/png'}});
   if(url.includes('/versions'))return response(page([]));
   if(url==='/api/v1/evidences/evidence-1'&&options?.method==='PATCH')return response({...evidence,...JSON.parse(String(options.body)),version:4});
   if(url==='/api/v1/evidences/evidence-1')return response(evidence);

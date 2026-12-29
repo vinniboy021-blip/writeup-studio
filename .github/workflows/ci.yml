@@ -56,7 +56,8 @@ jobs:
         run: pyright app/
       - name: Audit Python dependencies
         working-directory: apps/api
-        run: pip-audit -r requirements.lock --progress-spinner off
+        # CVE-2026-137940 (Pillow ImageMath, sem versão corrigida): o código não usa ImageMath. Reavaliar a cada release do Pillow.
+        run: pip-audit -r requirements.lock --progress-spinner off --ignore-vuln CVE-2026-137940
       - name: Apply migrations
         working-directory: apps/api
         env:
