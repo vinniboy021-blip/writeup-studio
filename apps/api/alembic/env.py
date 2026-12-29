@@ -13,7 +13,12 @@ target_metadata = Base.metadata
 
 
 def include_object(obj, name, type_, reflected, compare_to):
-    return not (type_ == "table" and name == "ctf_migration_changes")
+    if type_ == "table" and name == "ctf_migration_changes":
+        return False
+    # Índices GIN/FTS do PostgreSQL (migration 0004) são criados por SQL cru e não são modelados.
+    if type_ == "index" and name and name.endswith(("_fts", "_tags_gin")):
+        return False
+    return True
 
 
 def run_migrations_online():
