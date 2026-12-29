@@ -44,7 +44,12 @@ def run_pg(binary: str, arguments: list[str], environment: dict[str, str]) -> No
         subprocess.run([binary, *arguments], check=True, env=environment,
                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     except subprocess.CalledProcessError as exc:
-        raise RuntimeError(f"{binary} falhou (código {exc.returncode}); nenhuma credencial foi registrada") from exc
+        detail = (exc.stderr or b"").decode("utf-8", errors="replace")
+        for secret in (environment.get("PGPASSWORD"), environment.get("S3_SECRET_KEY")):
+            if secret:
+                detail = detail.replace(secret, "***")
+        detail = " | ".join(line.strip() for line in detail.strip().splitlines()[-5:])[:600]
+        raise RuntimeError(f"{binary} falhou (código {exc.returncode}): {detail or 'sem detalhes'}") from exc
 
 
 def checksum(path: Path) -> tuple[str, int]:
