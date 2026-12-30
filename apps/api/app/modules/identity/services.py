@@ -112,6 +112,7 @@ def register(db: Session, data, request: Request, response: Response):
 
 def second_factor_ok(db: Session, user: User, code: str) -> bool:
     """Valida TOTP (anti-replay) ou consome um código de recuperação."""
+    db.refresh(user, with_for_update=True)  # serializa logins simultâneos (anti-replay de passo e de código de recuperação)
     secret = totp.decrypt(user.totp_secret) if user.totp_secret else None
     if secret:
         step = totp.verify(secret, code, user.totp_last_step)

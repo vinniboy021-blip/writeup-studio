@@ -25,7 +25,7 @@ def test_secret_is_encrypted_roundtrip():
 
 
 def _enable(client, auth):
-    setup = client.post("/api/v1/auth/2fa/setup", headers=auth["headers"]).json()
+    setup = client.post("/api/v1/auth/2fa/setup", headers=auth["headers"], json={"password": PASSWORD}).json()
     secret = setup["secret"]
     assert setup["otpauth_uri"].startswith("otpauth://totp/")
     step = int(time.time() // 30)
@@ -74,9 +74,9 @@ def test_disable_requires_password_and_code(auth, client):
 
 
 def test_enable_rejects_wrong_code_and_double_setup(auth, client):
-    client.post("/api/v1/auth/2fa/setup", headers=auth["headers"])
+    client.post("/api/v1/auth/2fa/setup", headers=auth["headers"], json={"password": PASSWORD})
     assert client.post("/api/v1/auth/2fa/enable", headers=auth["headers"], json={"code": "123456"}).status_code == 422
-    assert client.post("/api/v1/auth/2fa/setup", headers=auth["headers"]).status_code == 200
+    assert client.post("/api/v1/auth/2fa/setup", headers=auth["headers"], json={"password": PASSWORD}).status_code == 200
     assert client.post("/api/v1/auth/2fa/setup").status_code == 403
 
 
@@ -89,3 +89,21 @@ def test_cli_disable_2fa(auth, client, db, engine, monkeypatch):
     monkeypatch.setattr("sys.argv", ["cli", "disable-2fa", "--email", "owner@example.org"])
     cli_module.main()
     assert TestClient(client.app).post("/api/v1/auth/login", json={"email": "owner@example.org", "password": PASSWORD}).status_code == 200
+
+
+def test_setup_requires_password(auth, client):
+    assert client.post("/api/v1/auth/2fa/setup", headers=auth["headers"], json={"password": "wrong-password-1"}).status_code == 403
+    assert client.post("/api/v1/auth/2fa/setup", headers=auth["headers"], json={}).status_code == 422
+
+
+def test_enabling_and_disabling_revoke_other_sessions(auth_factory, client):
+    first = auth_factory("rev@example.org")
+    other = TestClient(client.app)
+    assert other.post("/api/v1/auth/login", json={"email": "rev@example.org", "password": PASSWORD}).status_code == 200
+    csrf = client.get("/api/v1/auth/me").json()["csrf_token"]
+    headers = {"X-CSRF-Token": csrf}
+    secret = client.post("/api/v1/auth/2fa/setup", headers=headers, json={"password": PASSWORD}).json()["secret"]
+    ok = client.post("/api/v1/auth/2fa/enable", headers=headers, json={"code": totp.code_at(secret, int(time.time() // 30))})
+    assert ok.status_code == 200
+    assert other.get("/api/v1/auth/me").status_code == 401
+    assert client.get("/api/v1/auth/me").status_code == 200

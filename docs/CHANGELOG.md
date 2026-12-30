@@ -3,6 +3,7 @@
 ## Não lançado — 2026-12-31
 
 ### Correções
+- 2FA: configuração exige a senha; ativar/desativar revoga as outras sessões; verificação serializada contra replay concorrente; a interface reflete o estado real ao voltar às Configurações
 - Registro pela interface enviava `totp_code` vazio e recebia 422 (pego pelo E2E)
 
 ### Novas funcionalidades

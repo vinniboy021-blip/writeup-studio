@@ -30,6 +30,11 @@ class PasswordIn(BaseModel):
     new_password: str = Field(min_length=12, max_length=128)
 
 
+class TotpSetup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str = Field(min_length=1, max_length=128)
+
+
 class TotpCode(BaseModel):
     model_config = ConfigDict(extra="forbid")
     code: str = Field(min_length=6, max_length=32)

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { date, items, mutate, setCsrf, type Row, type User } from '../lib/api';
 import { Button, ErrorBox, Field, Loading, Modal, Pager, Table, useData } from './ui';
@@ -424,6 +424,8 @@ export function AdminInvites() {
 }
 
 export function TwoFactor({ initial }: { initial: boolean }) {
+  const me = useData('/auth/me');
+  const client = useQueryClient();
   const [enabled, setEnabled] = useState(initial),
     [setup, setSetup] = useState<Row | null>(null),
     [code, setCode] = useState(''),
@@ -431,22 +433,29 @@ export function TwoFactor({ initial }: { initial: boolean }) {
     [codes, setCodes] = useState<string[]>([]),
     [error, setError] = useState<unknown>(),
     [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (me.data?.user) setEnabled(Boolean(me.data.user.totp_enabled));
+  }, [me.data]);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError(undefined);
     try {
       await action();
+      await client.invalidateQueries({ queryKey: ['/auth/me'] });
     } catch (e) {
       setError(e);
     } finally {
       setBusy(false);
     }
   }
-  const start = () =>
-    run(async () => {
-      setSetup(await mutate('/auth/2fa/setup', 'POST'));
+  const start = (e: FormEvent) => {
+    e.preventDefault();
+    return run(async () => {
+      setSetup(await mutate('/auth/2fa/setup', 'POST', { password }));
+      setPassword('');
       setCode('');
     });
+  };
   const enable = (e: FormEvent) => {
     e.preventDefault();
     return run(async () => {
@@ -480,12 +489,23 @@ export function TwoFactor({ initial }: { initial: boolean }) {
         </div>
       )}
       {!enabled && !setup && (
-        <>
-          <p className="muted">Proteja sua conta com um aplicativo autenticador (TOTP).</p>
-          <Button variant="primary" disabled={busy} onClick={() => void start()}>
+        <form className="form-grid" onSubmit={start}>
+          <p className="muted">
+            Proteja sua conta com um aplicativo autenticador (TOTP). Confirme sua senha para começar.
+          </p>
+          <Field label="Senha">
+            <input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+            />
+          </Field>
+          <Button variant="primary" disabled={busy}>
             Configurar
           </Button>
-        </>
+        </form>
       )}
       {!enabled && setup && (
         <form className="form-grid" onSubmit={enable}>

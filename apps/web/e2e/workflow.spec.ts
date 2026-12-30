@@ -83,11 +83,18 @@ test.describe('Fluxo principal', () => {
     const email = `mfa-${Date.now()}@example.org`;
     await registerViaApi(page.request, email);
     await page.goto('/#settings');
+    await page.getByLabel('Senha', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Configurar' }).click();
     const secret = await page.getByLabel('Segredo').inputValue();
     await page.getByLabel('Código de 6 dígitos').fill(totp(secret));
     await page.getByRole('button', { name: 'Ativar', exact: true }).click();
     await expect(page.getByText(/códigos de recuperação/)).toBeVisible();
+    await page.goto('/#dashboard');
+    await page.goto('/#settings');
+    await expect(page.getByRole('button', { name: 'Desativar' })).toBeVisible();
+    await page.goto('/#dashboard');
+    await page.goto('/#settings');
+    await expect(page.getByRole('button', { name: 'Desativar' })).toBeVisible();
 
     await page.getByRole('button', { name: /Sair/ }).click();
     await expect(page.getByRole('heading', { name: 'Entrar', exact: true })).toBeVisible();

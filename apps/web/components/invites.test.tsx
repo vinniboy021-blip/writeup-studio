@@ -152,7 +152,8 @@ describe('autenticação em duas etapas', () => {
     );
     mount(<SettingsWorkspace user={user} />);
     const u = userEvent.setup();
-    await u.click(await screen.findByRole('button', { name: 'Configurar' }));
+    await u.type(await screen.findByLabelText('Senha'), 'Strong-password-123!');
+    await u.click(screen.getByRole('button', { name: 'Configurar' }));
     await u.type(await screen.findByLabelText('Código de 6 dígitos'), '123456');
     await u.click(screen.getByRole('button', { name: 'Ativar' }));
     expect(await screen.findByText(/aaaa-bbbb-cccc/)).toBeInTheDocument();

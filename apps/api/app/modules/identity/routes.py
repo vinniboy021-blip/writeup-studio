@@ -13,7 +13,7 @@ from app.db import utcnow
 from app.models import SessionModel, User, UserInvite
 from app.modules.identity import services
 from app import totp
-from app.modules.identity.schemas import LoginIn, PasswordIn, RegisterIn, TotpCode, TotpDisable
+from app.modules.identity.schemas import LoginIn, PasswordIn, RegisterIn, TotpCode, TotpDisable, TotpSetup
 from app.schemas import UserOut
 from app.security import (
     DB,
@@ -137,9 +137,17 @@ def change_password(data: PasswordIn, request: Request, actor: Writer, db: DB):
     return {"ok": True, "csrf_token": request.state.session.csrf_token}
 
 
+def _revoke_other_sessions(db, actor, request):
+    db.execute(update(SessionModel).where(SessionModel.user_id == actor.id, SessionModel.id != request.state.session.id,
+                                          SessionModel.revoked_at.is_(None)).values(revoked_at=utcnow()))
+
+
 @router.post("/2fa/setup")
-def totp_setup(actor: Writer, db: DB):
+def totp_setup(data: TotpSetup, actor: Writer, db: DB):
     rate_limit("2fa:" + actor.id, 10, 60)
+    # Exige a senha: uma sessão sequestrada não pode registrar um autenticador do atacante.
+    if not verify_password(data.password, actor.password_hash):
+        raise HTTPException(403, "Senha inválida")
     if actor.totp_enabled:
         raise HTTPException(409, "Autenticação em duas etapas já está ativa")
     secret = totp.new_secret()
@@ -150,7 +158,7 @@ def totp_setup(actor: Writer, db: DB):
 
 
 @router.post("/2fa/enable")
-def totp_enable(data: TotpCode, actor: Writer, db: DB):
+def totp_enable(data: TotpCode, request: Request, actor: Writer, db: DB):
     rate_limit("2fa:" + actor.id, 10, 60)
     secret = totp.decrypt(actor.totp_secret) if actor.totp_secret else None
     if actor.totp_enabled or not secret:
@@ -162,13 +170,14 @@ def totp_enable(data: TotpCode, actor: Writer, db: DB):
     actor.totp_enabled = True
     actor.totp_last_step = step
     actor.recovery_codes = [digest("recovery:" + c) for c in codes]
+    _revoke_other_sessions(db, actor, request)
     audit(db, actor, "user.2fa_enabled", "user", actor.id)
     db.commit()
     return {"enabled": True, "recovery_codes": codes}
 
 
 @router.post("/2fa/disable")
-def totp_disable(data: TotpDisable, actor: Writer, db: DB):
+def totp_disable(data: TotpDisable, request: Request, actor: Writer, db: DB):
     rate_limit("2fa:" + actor.id, 10, 60)
     if not actor.totp_enabled:
         raise HTTPException(409, "Autenticação em duas etapas não está ativa")
@@ -178,6 +187,7 @@ def totp_disable(data: TotpDisable, actor: Writer, db: DB):
     actor.totp_secret = None
     actor.totp_last_step = None
     actor.recovery_codes = None
+    _revoke_other_sessions(db, actor, request)
     audit(db, actor, "user.2fa_disabled", "user", actor.id)
     db.commit()
     return {"enabled": False}
