@@ -83,7 +83,7 @@ pytest --cov=app --cov-report=term-missing --cov-fail-under=80
 cd apps/web
 npm ci
 npm audit --audit-level=high
-npm run typecheck && npm run lint && npm test -- --run && npm run build
+npm run format:check && npm run typecheck && npm run lint && npm test -- --run && npm run build
 ```
 
 ## Produção

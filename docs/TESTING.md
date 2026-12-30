@@ -32,6 +32,7 @@ TEST_REDIS_URL=redis://127.0.0.1:6379/0
 ```bash
 cd apps/web
 
+npm run format:check # Prettier (use npm run format para corrigir)
 npm run typecheck   # tsc --noEmit
 npm run lint        # ESLint
 npm test -- --run   # Vitest (unitários)

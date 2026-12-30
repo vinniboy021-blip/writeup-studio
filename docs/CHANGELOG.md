@@ -2,8 +2,12 @@
 
 ## Não lançado — 2026-12-31
 
+### Correções
+- Registro pela interface enviava `totp_code` vazio e recebia 422 (pego pelo E2E)
+
 ### Novas funcionalidades
 - **Autenticação em duas etapas (TOTP)** com códigos de recuperação, anti-replay, segredos cifrados em repouso, UI de login/configuração e `cli disable-2fa` (migration 0008)
+- **E2E dos fluxos principais** (writeup → evidência → vínculo → exportação Markdown; ativação e login com 2FA) e Prettier no frontend (`npm run format`, verificado no CI)
 - **Manutenção automática**: `cli cleanup` e serviço `maintenance` (sessões, convites, exportações e evidências além da retenção, com remoção dos objetos)
 
 ## Não lançado — 2026-12-30

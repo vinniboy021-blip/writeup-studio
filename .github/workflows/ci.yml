@@ -107,6 +107,7 @@ jobs:
       - name: Validate frontend
         working-directory: apps/web
         run: |
+          npm run format:check
           npm run typecheck
           npm run lint
           npm test -- --run

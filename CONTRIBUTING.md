@@ -22,7 +22,7 @@ pytest --cov=app --cov-fail-under=80
 # Frontend
 cd apps/web
 npm audit --audit-level=high
-npm run typecheck && npm run lint && npm test -- --run && npm run build
+npm run format:check && npm run typecheck && npm run lint && npm test -- --run && npm run build
 
 # Atualizar OpenAPI se a API mudou
 python scripts/export_openapi.py
