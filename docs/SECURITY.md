@@ -37,3 +37,7 @@ Webhooks são opt-in via `WEBHOOK_URL`. Quando configurados, decisões de revis�
 ## Operação
 
 Use TLS, secrets fora do Git, backups protegidos e versões atualizadas das dependências. Logs incluem IDs/tipos/tempos, sem cookies, senhas, tokens ou texto de evidências. Auditoria registra mudanças críticas sem replicar documentos privados. Prometheus/Grafana devem ficar em rede operacional privada. Consulte [a política de divulgação](../SECURITY.md) e o registro de [validação](VALIDATION.md).
+
+## Autenticação em duas etapas
+
+TOTP (RFC 6238) opcional por usuário. O segredo é cifrado em repouso (Fernet, chave derivada de `SECRET_KEY`), os códigos de recuperação são guardados como HMAC e consumidos no uso, e cada passo TOTP só é aceito uma vez. Perda do dispositivo: `python -m app.cli disable-2fa --email ...` (operação local). A rotação de `SECRET_KEY` exige re-cifrar os segredos; use `scripts/rotate_secret_key.py` com `OLD_SECRET_KEY` e `NEW_SECRET_KEY`.

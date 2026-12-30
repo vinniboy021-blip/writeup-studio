@@ -3,7 +3,7 @@ export type Row = Record<string, any>;
 export type Page<T = Row> = {items:T[];total:number;page:number;page_size:number};
 export type Section = {id:string;title:string;markdown:string};
 export type Document = {schema_version:1;sections:Section[]};
-export type User = {id:string;email:string;name:string;is_admin:boolean};
+export type User = {id:string;email:string;name:string;is_admin:boolean;totp_enabled?:boolean};
 export class ApiError extends Error {constructor(public status:number, message:string,public detail:any=null){super(message);}}
 let csrf = '';
 export function setCsrf(value:string){csrf=value;}

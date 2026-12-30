@@ -59,3 +59,36 @@ describe('convites e sessões',()=>{
   expect(JSON.parse(String(post[1]?.body)).invite_token).toBe('INV-1');
  });
 });
+
+describe('autenticação em duas etapas',()=>{
+ it('login pede o código quando o servidor exige e reenvia com ele',async()=>{
+  let attempts=0;
+  vi.stubGlobal('fetch',vi.fn(async(input:string,options?:RequestInit)=>{
+   calls.push([String(input),options]);
+   if(String(input)==='/api/v1/auth/login'){attempts++;const body=JSON.parse(String(options?.body));
+    return body.totp_code?json({user,csrf_token:'c'}):json({error:{code:'totp_required',message:'Informe o código'}},401);}
+   return json(page([]));
+  }));
+  mount(<Auth onSession={()=>{}}/>);const u=userEvent.setup();
+  await u.type(screen.getByLabelText('Email'),'ana@example.org');await u.type(screen.getByLabelText('Senha'),'Strong-password-123!');
+  await u.click(screen.getByRole('button',{name:'Entrar'}));
+  const field=await screen.findByLabelText(/Código de verificação/);
+  await u.type(field,'123456');await u.click(screen.getByRole('button',{name:'Entrar'}));
+  await waitFor(()=>expect(attempts).toBe(2));
+  const last=calls.filter(([url])=>url==='/api/v1/auth/login').pop()!;
+  expect(JSON.parse(String(last[1]?.body)).totp_code).toBe('123456');
+ });
+ it('ativa 2FA e mostra os códigos de recuperação uma vez',async()=>{
+  vi.stubGlobal('fetch',vi.fn(async(input:string)=>{
+   const url=String(input);
+   if(url.endsWith('/2fa/setup'))return json({secret:'ABCDEF',otpauth_uri:'otpauth://totp/x?secret=ABCDEF'});
+   if(url.endsWith('/2fa/enable'))return json({enabled:true,recovery_codes:['aaaa-bbbb-cccc','dddd-eeee-ffff']});
+   return json(page([]));
+  }));
+  mount(<SettingsWorkspace user={user}/>);const u=userEvent.setup();
+  await u.click(await screen.findByRole('button',{name:'Configurar'}));
+  await u.type(await screen.findByLabelText('Código de 6 dígitos'),'123456');await u.click(screen.getByRole('button',{name:'Ativar'}));
+  expect(await screen.findByText(/aaaa-bbbb-cccc/)).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Desativar'})).toBeInTheDocument();
+ });
+});

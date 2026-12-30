@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import totp
 from app.config import settings
 from app.db import utcnow
 from app.models import ApplicationSetting, SessionModel, User, UserInvite
@@ -109,12 +110,37 @@ def register(db: Session, data, request: Request, response: Response):
     return session_response(db, user, response, request)
 
 
+def second_factor_ok(db: Session, user: User, code: str) -> bool:
+    """Valida TOTP (anti-replay) ou consome um código de recuperação."""
+    secret = totp.decrypt(user.totp_secret) if user.totp_secret else None
+    if secret:
+        step = totp.verify(secret, code, user.totp_last_step)
+        if step is not None:
+            user.totp_last_step = step
+            db.commit()
+            return True
+    hashed = digest("recovery:" + code.strip().lower())
+    codes = list(user.recovery_codes or [])
+    if hashed in codes:
+        codes.remove(hashed)
+        user.recovery_codes = codes
+        audit(db, user, "user.recovery_code_used", "user", user.id)
+        db.commit()
+        return True
+    return False
+
+
 def login(db: Session, data, request: Request, response: Response):
     email = str(data.email).lower()
     account_lockout_check(email)
     user = db.scalar(select(User).where(User.email == email))
     valid = verify_password(data.password, user.password_hash if user else None)
     success = bool(valid and user and user.is_active)
+    if success and user is not None and user.totp_enabled:
+        code = (getattr(data, "totp_code", None) or "").strip()
+        if not code:
+            raise HTTPException(401, {"code": "totp_required", "message": "Informe o código de verificação em duas etapas"})
+        success = second_factor_ok(db, user, code)
     account_lockout_record(email, success)
     if not success or user is None:
         raise HTTPException(401, "Credenciais inválidas")

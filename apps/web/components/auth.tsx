@@ -4,7 +4,7 @@ import {useState,useEffect} from 'react';
 import {useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
 import {z} from 'zod';
-import {mutate,setCsrf,type User} from '../lib/api';
+import {ApiError,mutate,setCsrf,type User} from '../lib/api';
 import {Button,Field,ErrorBox} from './ui';
 
 const schema=z.object({
@@ -12,6 +12,7 @@ const schema=z.object({
   password:z.string().min(12,'Use pelo menos 12 caracteres').max(128),
   name:z.string().max(120),
   invite_token:z.string().max(200),
+  totp_code:z.string().max(32),
 });
 
 const FEED=[
@@ -30,7 +31,7 @@ const FEED=[
 ];
 
 export function Auth({onSession}:{onSession:(user:User)=>void}){
-  const [register,setRegister]=useState(false);
+  const [register,setRegister]=useState(false),[needTotp,setNeedTotp]=useState(false);
   const [error,setError]=useState<unknown>();
   const [feed,setFeed]=useState(FEED.slice(0,5));
 
@@ -45,17 +46,20 @@ export function Auth({onSession}:{onSession:(user:User)=>void}){
 
   const {register:field,handleSubmit,formState:{errors,isSubmitting}}=useForm<z.infer<typeof schema>>({
     resolver:zodResolver(schema),
-    defaultValues:{email:'',password:'',name:'',invite_token:''},
+    defaultValues:{email:'',password:'',name:'',invite_token:'',totp_code:''},
   });
 
   const submit=handleSubmit(async values=>{
     setError(undefined);
     try{
       const data=await mutate('/auth/'+(register?'register':'login'),'POST',
-        register?{...values,invite_token:values.invite_token.trim()||undefined}:{email:values.email,password:values.password});
+        register?{...values,invite_token:values.invite_token.trim()||undefined}:{email:values.email,password:values.password,...(values.totp_code.trim()?{totp_code:values.totp_code.trim()}:{})});
       setCsrf(data.csrf_token);
       onSession(data.user);
-    }catch(e){setError(e);}
+    }catch(e){
+      if(!register&&e instanceof ApiError&&e.detail?.error?.code==='totp_required'){setNeedTotp(true);setError(undefined);return;}
+      setError(e);
+    }
   });
 
   return(
@@ -124,6 +128,12 @@ export function Auth({onSession}:{onSession:(user:User)=>void}){
               placeholder={register?'Mínimo 12 caracteres':'••••••••••••'} {...field('password')}/>
           </Field>
           {errors.password&&<p role="alert" className="auth-field-error">{errors.password.message}</p>}
+
+          {needTotp&&!register&&(
+            <Field label="Código de verificação (ou código de recuperação)">
+              <input autoComplete="one-time-code" inputMode="numeric" autoFocus placeholder="000000" {...field('totp_code')}/>
+            </Field>
+          )}
 
           <ErrorBox error={error}/>
 

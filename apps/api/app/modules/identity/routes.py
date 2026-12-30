@@ -12,7 +12,8 @@ from app.config import settings
 from app.db import utcnow
 from app.models import SessionModel, User, UserInvite
 from app.modules.identity import services
-from app.modules.identity.schemas import LoginIn, PasswordIn, RegisterIn
+from app import totp
+from app.modules.identity.schemas import LoginIn, PasswordIn, RegisterIn, TotpCode, TotpDisable
 from app.schemas import UserOut
 from app.security import (
     DB,
@@ -134,6 +135,52 @@ def change_password(data: PasswordIn, request: Request, actor: Writer, db: DB):
     audit(db, actor, "user.password_changed", "user", actor.id)
     db.commit()
     return {"ok": True, "csrf_token": request.state.session.csrf_token}
+
+
+@router.post("/2fa/setup")
+def totp_setup(actor: Writer, db: DB):
+    rate_limit("2fa:" + actor.id, 10, 60)
+    if actor.totp_enabled:
+        raise HTTPException(409, "Autenticação em duas etapas já está ativa")
+    secret = totp.new_secret()
+    actor.totp_secret = totp.encrypt(secret)
+    actor.totp_last_step = None
+    db.commit()
+    return {"secret": secret, "otpauth_uri": totp.provisioning_uri(actor.email, secret)}
+
+
+@router.post("/2fa/enable")
+def totp_enable(data: TotpCode, actor: Writer, db: DB):
+    rate_limit("2fa:" + actor.id, 10, 60)
+    secret = totp.decrypt(actor.totp_secret) if actor.totp_secret else None
+    if actor.totp_enabled or not secret:
+        raise HTTPException(409, "Inicie a configuração antes de ativar")
+    step = totp.verify(secret, data.code)
+    if step is None:
+        raise HTTPException(422, "Código inválido")
+    codes = totp.new_recovery_codes()
+    actor.totp_enabled = True
+    actor.totp_last_step = step
+    actor.recovery_codes = [digest("recovery:" + c) for c in codes]
+    audit(db, actor, "user.2fa_enabled", "user", actor.id)
+    db.commit()
+    return {"enabled": True, "recovery_codes": codes}
+
+
+@router.post("/2fa/disable")
+def totp_disable(data: TotpDisable, actor: Writer, db: DB):
+    rate_limit("2fa:" + actor.id, 10, 60)
+    if not actor.totp_enabled:
+        raise HTTPException(409, "Autenticação em duas etapas não está ativa")
+    if not verify_password(data.password, actor.password_hash) or not services.second_factor_ok(db, actor, data.code):
+        raise HTTPException(403, "Senha ou código inválidos")
+    actor.totp_enabled = False
+    actor.totp_secret = None
+    actor.totp_last_step = None
+    actor.recovery_codes = None
+    audit(db, actor, "user.2fa_disabled", "user", actor.id)
+    db.commit()
+    return {"enabled": False}
 
 
 # ---------------------------------------------------------------------------

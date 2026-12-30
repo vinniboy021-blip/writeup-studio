@@ -104,6 +104,11 @@ services:
       start_period: 20s
     depends_on:
       migrate: {condition: service_completed_successfully}
+  maintenance:
+    <<: *api
+    command: [/bin/sh, -ec, 'while true; do python -m app.cli cleanup; sleep 86400; done']
+    depends_on:
+      migrate: {condition: service_completed_successfully}
   web:
     build: ./apps/web
     environment:

@@ -15,6 +15,9 @@ services:
   worker:
     env_file: !override [.env.production]
     environment: *production
+  maintenance:
+    env_file: !override [.env.production]
+    environment: *production
   backup:
     env_file: !override [.env.production]
     environment: *production

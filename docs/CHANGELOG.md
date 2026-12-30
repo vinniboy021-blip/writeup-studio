@@ -1,5 +1,11 @@
 # Changelog
 
+## Não lançado — 2026-12-31
+
+### Novas funcionalidades
+- **Autenticação em duas etapas (TOTP)** com códigos de recuperação, anti-replay, segredos cifrados em repouso, UI de login/configuração e `cli disable-2fa` (migration 0008)
+- **Manutenção automática**: `cli cleanup` e serviço `maintenance` (sessões, convites, exportações e evidências além da retenção, com remoção dos objetos)
+
 ## Não lançado — 2026-12-30
 
 ### Interface

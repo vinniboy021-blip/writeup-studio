@@ -25,8 +25,12 @@ As configurações (`SECRET_KEY`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `KALI_MCP_TO
 Procedimento de rotação de `SECRET_KEY`:
 1. Gere novo valor: `python -c "import secrets; print(secrets.token_urlsafe(48))"`
 2. Atualize a secret no seu gerenciador de segredos
-3. Execute o script de rotação: `DATABASE_URL=<url> python scripts/rotate_secret_key.py` (PostgreSQL) — o script revoga todas as sessões ativas e expira convites pendentes (tokens são HMAC; não é possível re-derivá-los com a nova chave)
+3. Execute o script de rotação: `DATABASE_URL=<url> OLD_SECRET_KEY=<antiga> NEW_SECRET_KEY=<nova> python scripts/rotate_secret_key.py` (PostgreSQL; as duas chaves são obrigatórias quando há usuários com 2FA — os segredos TOTP são re-cifrados e os códigos de recuperação invalidados) — o script revoga todas as sessões ativas e expira convites pendentes (tokens são HMAC; não é possível re-derivá-los com a nova chave)
 4. Reinicie os contêineres API para que o novo valor seja carregado
+
+## Manutenção automática
+
+O serviço `maintenance` do Compose executa `python -m app.cli cleanup` a cada 24 h: remove sessões revogadas/expiradas há mais de 7 dias, convites vencidos há mais de 30 dias, exportações antigas e evidências excluídas além de `RETENTION_DAYS` (ou da política salva em Administração), apagando também os objetos no storage. Evidências ainda vinculadas a writeups nunca são expurgadas. Pode ser executado manualmente com o mesmo comando.
 
 ## Rate limit por IP
 

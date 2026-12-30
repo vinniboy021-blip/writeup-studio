@@ -37,6 +37,7 @@ class UserOut(BaseModel):
     email: str
     name: str
     is_admin: bool
+    totp_enabled: bool = False
 
 
 def canonical_document(value: dict) -> dict:

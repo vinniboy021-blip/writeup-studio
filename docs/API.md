@@ -67,3 +67,7 @@ Solicitações de revisão apontam para usuário revisor e versão do documento.
 `POST /writeups/{id}/exports` cria exportação real. Consulte `/exports/{id}`, baixe em `/exports/{id}/download` e solicite cancelamento em `/exports/{id}/cancel`. O formato e conteúdo ficam congelados na versão solicitada. Anexos originais exigem opção explícita e permissão apropriada.
 
 IA usa `/ai/providers` e `/ai/jobs`; Kali usa `/kali/status`, `/kali/tools` e `/kali/run`. Ambos são opt-in. Os contratos completos e exemplos específicos estão em [IA](AI.md) e [Kali MCP](KALI-MCP.md).
+
+## Autenticação em duas etapas (TOTP)
+
+`POST /auth/2fa/setup` gera o segredo (base32) e a URI `otpauth://`; `POST /auth/2fa/enable {code}` ativa e devolve **uma vez** 8 códigos de recuperação; `POST /auth/2fa/disable {password, code}` desativa. Com 2FA ativa, `POST /auth/login` responde `401` com `error.code = "totp_required"` quando a senha está correta e falta `totp_code`; o campo aceita o TOTP (anti-replay por passo de 30 s, janela ±1) ou um código de recuperação de uso único. Códigos errados contam para o lockout da conta.
